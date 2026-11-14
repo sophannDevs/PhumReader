@@ -38,7 +38,7 @@ Sources of truth: the plan doc, `CLAUDE.md`, `docs/BACKEND.md` (decisions and lo
 - Money: balances change only through the ledger, in one transaction with a wallet row lock; every payment and
   unlock call is idempotent. Never build card number fields: cards use the PayWay hosted page.
 
-Progress: 35 / 51 plan tasks · 2 / 7 V2.1 API additions · Stage 1 done · Phase 5 complete · Milestone M5 complete (M1, M3, M4, M6, M7 pending formal verification)
+Progress: 35 / 51 plan tasks · 7 / 7 V2.1 API additions · Stage 1 done · Phase 5 complete · Milestone M5 complete (M1, M3, M4, M6, M7 pending formal verification)
 
 ---
 
@@ -890,7 +890,7 @@ reaches other devices or users. Each task builds the API and switches the real-m
 as the plan tasks (tests, `./gradlew check`, OpenAPI + `npm run api:gen`); commit as `V21-0N: …`. Needs the home PC
 (Gradle can't fetch the libraries on the office PC). Order: V21-01 first (key flow 4), the rest in any order.
 
-- [ ] **V21-01 Series review workflow** (key flow 4)
+- [x] **V21-01 Series review workflow** (key flow 4)
   - Build: series states draft → in review → changes requested → published (reject → draft). Creator "Submit for
     review" and "Resubmit"; admin queue with the auto-check flags, approve / request changes (reasons + note) /
     reject, each in the audit log; the reviewer's items show on Manage series. Today Submit publishes at once.
@@ -949,6 +949,8 @@ as the plan tasks (tests, `./gradlew check`, OpenAPI + `npm run api:gen`); commi
     page; its "upload episode 1" step runs only with S3 storage. Tick once that step has passed at home. Vitest tests
     for the new screens are written but not run here (no Vitest on this PC).
     Retried 2026-11-12 (during V21-08): still waiting for a clean real-mode run after the backend restart.
+    Verified 2026-11-14: `npm run test:e2e:real` 23 of 23 green against a restarted backend with local S3 (RustFS),
+    test 15 (key flow 4) included, up to "upload episode 1". Ticked.
 
 - [x] **V21-02 Series and episode fields from the V2.1 forms**
   - Build: second genre, age 16+ / 18+, language "both" (two versions), several update days, release time (ICT),
@@ -1214,7 +1216,7 @@ as the plan tasks (tests, `./gradlew check`, OpenAPI + `npm run api:gen`); commi
       production build: the Daily updates "Today" tab read `Date.now()` while prerendering (`useSyncExternalStore`).
       `SUPPORT_EMAIL` is not set in `backend/.env`, so dev saves tickets without emailing.
 
-- [ ] **V21-08 Settings saved to the account**
+- [x] **V21-08 Settings saved to the account**
   - Build: the rest of the Settings options go to the account: reading mode, image quality, auto-next, data saver,
     comic background and width (`comics`), region, public library and mature content (`privacy`).
   - Depends on: V21-07
@@ -1238,6 +1240,8 @@ as the plan tasks (tests, `./gradlew check`, OpenAPI + `npm run api:gen`); commi
     V17. **Left out:** the Google and Facebook toggles stay in the browser (a later task "real account linking");
     `mature` and `publicLibrary` are saved only (see V2-83 in `docs/CHECKLIST.md`).
     Website notes: V2-81 and V2-83 to V2-87.
+    Verified 2026-11-14: `npm run test:e2e:real` 23 of 23 green against a restarted backend with V17 (run with
+    `PAYMENTS_SIMULATOR=true PAYWAY_HOSTED_CHECKOUT=false`, test 4 needs the simulator); test 5 passed. Ticked.
 
 ---
 
