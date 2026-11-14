@@ -1,0 +1,67 @@
+name: E2E nightly (key flows on staging)
+
+# P6-03: the six key flows of design/spec.md against staging, on desktop Chrome, Android (Pixel 7) and iPhone
+# (WebKit). Runs every night, by hand (Actions > Run workflow), and from a release workflow (workflow_call).
+# It does nothing until the repository variable STAGING_URL is set (Settings > Secrets and variables > Actions).
+#
+# Settings:
+# - vars.STAGING_URL: the staging site, e.g. https://<project>.vercel.app (no trailing slash).
+# - vars.E2E_PAYMENT: "simulator" (staging API runs with PAYMENTS_SIMULATOR=true) or "sandbox" (ABA PayWay sandbox:
+#   only checks that the real QR code shows; the paying flows 2 and 6 are skipped).
+# - secrets.E2E_ADMIN_EMAIL / secrets.E2E_ADMIN_PASSWORD: an admin account on staging (flows 3 and 4).
+# - secrets.E2E_EMAIL_CODE: the sign-up code, if staging does not use the dev profile's fixed code.
+# Each run signs up 21 new accounts (7 per device); the API allows 10 sign-ups per IP per hour, so staging
+# needs a higher limit or an allow-listed runner (see docs/BACKEND_CHECKLIST.md P6-03).
+# Traces hold the admin's session cookie: the session is signed out at the end of each test, but its access token
+# stays valid for up to 15 minutes after that.
+
+on:
+  schedule:
+    - cron: "0 20 * * *" # 20:00 UTC = 03:00 in Phnom Penh
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      E2E_ADMIN_EMAIL:
+        required: false
+      E2E_ADMIN_PASSWORD:
+        required: false
+      E2E_EMAIL_CODE:
+        required: false
+
+concurrency:
+  group: e2e-nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  key-flows:
+    name: Key flows on staging (Chrome, Android, iPhone)
+    if: vars.STAGING_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:e2e:flows
+        env:
+          CI: "true"
+          E2E_BASE_URL: ${{ vars.STAGING_URL }}
+          E2E_PAYMENT: ${{ vars.E2E_PAYMENT || 'simulator' }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_EMAIL_CODE: ${{ secrets.E2E_EMAIL_CODE }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: key-flows-traces
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14

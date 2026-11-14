@@ -1291,6 +1291,16 @@ as the plan tasks (tests, `./gradlew check`, OpenAPI + `npm run api:gen`); commi
     staging with the PayWay sandbox (replaces the demo-mode tests from T52).
   - Depends on: Phase 5
   - Done when: all six flows pass 3 runs in a row; they run nightly and before every release.
+  - Progress (2026-11-14, open): the six flows of design/spec.md 357-363 are in `e2e/key-flows.real.spec.ts` (one test
+    and one new account each), with shared helpers in `e2e/real-helpers.ts` and the config
+    `playwright.keyflows.config.ts` (projects desktop-chrome, android = Pixel 7, iphone = iPhone 15 on WebKit; 1
+    worker, no retries, 180 s timeout). Scripts: `npm run test:e2e:flows` and `test:e2e:flows:3x`. A sandbox-only test
+    (`E2E_PAYMENT=sandbox`) checks the real PayWay KHQR / "Open ABA Mobile" link, then skips. Nightly:
+    `.github/workflows/e2e-nightly.yml` (03:00 Phnom Penh, also `workflow_dispatch` and `workflow_call`; runs only
+    when `vars.STAGING_URL` is set). Local result with the payment simulator: 3 runs in a row on all three projects,
+    54 passed, 9 skipped, 0 failed, 0 flaky. Still open: a run against staging, an automated PayWay sandbox payment
+    (a bot cannot pay: KHQR needs a scan, cards are off, see P3-11), the first nightly run, and "before every
+    release" (P7-02). See docs/STAGING.md "Run the key flows against a URL" and Assumptions V2-95 to V2-97.
 
 - [ ] **P6-04 Accessibility (WCAG 2.2 AA)**
   - Build: axe checks on every page in Playwright, keyboard-only pass, VoiceOver (iOS) and TalkBack (Android) on

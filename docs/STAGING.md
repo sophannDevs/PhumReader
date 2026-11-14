@@ -90,6 +90,26 @@ cookies belong to the Vercel site: no CORS settings and no cookie-domain setting
 The test only works while your computer and the tunnel are running. When you are happy, the next step is a small
 always-on host for the API (an Oracle Cloud Always Free VM, or a paid host) and the real P7-01 plan.
 
+## Run the key flows against a URL (P6-03)
+
+The six key flows (`e2e/key-flows.real.spec.ts`) can run against any deployed site that has the real API behind it:
+
+```
+E2E_BASE_URL=https://your-site.vercel.app \
+E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... \
+E2E_PAYMENT=simulator npm run test:e2e:flows
+```
+
+- `npm run test:e2e:flows:3x` repeats the run 3 times (the "3 runs in a row" check). Projects: desktop-chrome, android
+  (Pixel 7) and iphone (iPhone 15, WebKit; install it once with `npx playwright install webkit`).
+- `E2E_PAYMENT=simulator` (default) buys coins with the payment simulator, so the API needs `PAYMENTS_SIMULATOR=true`.
+  `sandbox` only checks the real PayWay KHQR / "Open ABA Mobile" link and then skips; nobody pays.
+- The admin account is used for flows 3 and 4. `E2E_EMAIL_CODE` is the sign-up code (default `123456`).
+- Each run creates about 21 accounts (7 per device) and keeps them. The sign-up limit (10 per IP per hour) must be
+  raised for the runner, and flow 4 needs image storage. This free setup has neither, so it is not ready for the
+  nightly run (`.github/workflows/e2e-nightly.yml`, which only runs when the repository variable `STAGING_URL` is set).
+- Do not build or start another real-mode run at the same time (shared `.next` and `test-results`).
+
 ## Troubleshooting
 
 - `502` or "Failed to proxy" on `/api/...`: the tunnel is not running, or Vercel was built with an old address.

@@ -1,6 +1,4 @@
-import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { deflateSync, crc32 } from "node:zlib";
 import {
   expect,
@@ -9,17 +7,26 @@ import {
   type Page,
 } from "@playwright/test";
 import { selectOption, visible } from "./helpers";
+import {
+  PASSWORD,
+  apiHeaders as apiHeadersFor,
+  headerCoins as headerCoinsOf,
+  logIn as logInAs,
+  signUpWithCode,
+  sql,
+} from "./real-helpers";
 
 /**
  * Key flows against the real API (the local Spring Boot backend on :8080, dev payment simulator
  * on): `npm run test:e2e:real`. One brand-new account per run, so the run starts from a clean
  * state and ends by deleting it (30-day grace on the server). The demo suite is `npm run test:e2e`.
+ * Shared helpers live in real-helpers.ts (also used by key-flows.real.spec.ts).
  */
 const stamp = Date.now();
 const EMAIL = `e2e-${stamp}@phumireader.test`;
-const PASSWORD = "Phum-Reader-2026!";
 const NEW_PASSWORD = "Phum-Reader-2027!";
-const CODE = "123456";
+/** The local real-mode site of playwright.real.config.ts (this suite never follows E2E_BASE_URL). */
+const REAL_URL = "http://localhost:3100";
 
 test.describe.configure({ mode: "serial" });
 
@@ -35,36 +42,17 @@ test.afterAll(async () => {
 });
 
 /** The coin balance shown in the header chip. */
-const headerCoins = () => page.locator("header").getByText(/^\d+$/).first();
+const headerCoins = () => headerCoinsOf(page);
 
-async function logIn(p: Page, password: string) {
-  await p.goto("/login");
-  await visible(p.getByLabel("Email")).fill(EMAIL);
-  await visible(p.getByLabel("Password", { exact: true })).fill(password);
-  await visible(p.getByRole("button", { name: "Log in", exact: true })).click();
-  await expect(
-    visible(p.getByRole("button", { name: /Account menu/ })),
-  ).toBeVisible({ timeout: 20_000 });
-}
+/** Logs in as this run's account. */
+const logIn = (p: Page, password: string) => logInAs(p, EMAIL, password);
+
+/** The CSRF header for direct API calls from the test (cookie-to-header, like the website). */
+const apiHeaders = () => apiHeadersFor(page);
 
 test("1. sign up with the email code, skip the first-time setup and land logged in", async () => {
   await page.goto("/login?mode=signup");
-  await visible(page.getByLabel("Display name")).fill("E2E Reader");
-  await visible(page.getByLabel("Email")).fill(EMAIL);
-  await visible(page.getByLabel("Password", { exact: true })).fill(PASSWORD);
-  await visible(page.getByLabel("Confirm password")).fill(PASSWORD);
-  await selectOption(visible(page.getByRole("combobox", { name: "Birth year" })), "1995");
-  await visible(page.getByRole("checkbox", { name: /Terms/ })).click();
-  await visible(page.getByRole("button", { name: "Create account" })).click();
-  await expect(
-    visible(page.getByRole("heading", { name: "Verify your email" })),
-  ).toBeVisible();
-  await visible(
-    page.locator("input[autocomplete=one-time-code], input[inputmode=numeric]"),
-  ).fill(CODE);
-  await visible(
-    page.getByRole("button", { name: "Verify and create account" }),
-  ).click();
+  await signUpWithCode(page, { name: "E2E Reader", email: EMAIL, password: PASSWORD });
   // V2.1: a new account goes through the first-time setup (/welcome) first.
   await expect(page).toHaveURL(/\/welcome/, { timeout: 20_000 });
   await visible(page.getByRole("button", { name: "Skip for now" })).click();
@@ -300,15 +288,6 @@ function noisyPng(width: number, height: number): Buffer {
  */
 const hasStorage = (uploadUrl: string) => /^https?:/.test(uploadUrl);
 
-/** The CSRF header for direct API calls from the test (cookie-to-header, like the website). */
-async function apiHeaders() {
-  await page.request.get("/api/v1/auth/csrf");
-  const xsrf =
-    (await page.context().cookies()).find((c) => c.name === "XSRF-TOKEN")
-      ?.value ?? "";
-  return { "X-XSRF-TOKEN": xsrf };
-}
-
 test("8. become a creator in the dialog; the dashboard lists the series with their state", async () => {
   await page.goto("/creator");
   await visible(page.getByRole("button", { name: "Become a creator" })).click();
@@ -396,7 +375,7 @@ test("9. Create series wizard: step checks, cover rules with a real upload, draf
   const field = (id: string) => visible(page.locator(`#${id}`));
   const next = () => visible(page.getByRole("button", { name: "Continue" }));
   const anonymous = await playwrightRequest.newContext({
-    baseURL: "http://localhost:3100",
+    baseURL: REAL_URL,
   });
 
   // Basics: Continue lists what is missing, next to the fields.
@@ -615,7 +594,7 @@ test("11. Comic episode page: 60 images at 10 Mbps with per-file progress, a fai
   const title = `E2E Comic ${stamp}`;
   const { id, slug } = await makeSeries("comic", title);
   const anonymous = await playwrightRequest.newContext({
-    baseURL: "http://localhost:3100",
+    baseURL: REAL_URL,
   });
   const epTitle = visible(page.locator("#up-title"));
   const list = () => visible(page.getByRole("list", { name: "Images in reading order" }));
@@ -834,7 +813,7 @@ test("13. creator writes through the API: review is required, free and Fast Pass
   test.setTimeout(180_000);
   const headers = await apiHeaders();
   const anonymous = await playwrightRequest.newContext({
-    baseURL: "http://localhost:3100",
+    baseURL: REAL_URL,
   });
 
   async function upload(kind: string, image: Buffer): Promise<string> {
@@ -934,42 +913,6 @@ test("13. creator writes through the API: review is required, free and Fast Pass
   expect((await anonymous.get(`/api/v1/series/${series.slug}`)).status()).toBe(404);
   await anonymous.dispose();
 });
-
-/** Runs SQL on the dev database with psql (settings from backend/.env); only for set-up the API cannot do, like granting ADMIN. */
-function sql(statement: string): string {
-  const env = Object.fromEntries(
-    readFileSync("backend/.env", "utf8")
-      .split("\n")
-      .filter((l) => /^[A-Z_]+=/.test(l))
-      .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]),
-  );
-  const url = new URL(String(env.DB_URL).replace("jdbc:", ""));
-  return execFileSync(
-    "psql",
-    [
-      "-h",
-      url.hostname,
-      "-p",
-      url.port || "5432",
-      "-U",
-      env.DB_USER,
-      "-d",
-      url.pathname.slice(1),
-      "-tA",
-      "-c",
-      statement,
-    ],
-    {
-      env: {
-        ...process.env,
-        PGPASSWORD: env.DB_PASSWORD,
-        PGSSLMODE: "require",
-      },
-    },
-  )
-    .toString()
-    .trim();
-}
 
 test("14. admin: only ADMIN gets in; remove a reported comment, suspend a user, see a refused refund, read the audit log", async ({
   browser,

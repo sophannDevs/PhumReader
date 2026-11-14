@@ -775,3 +775,26 @@ docs/BACKEND_CHECKLIST.md, "V2.1 API additions" (V21-01 … V21-07).
   automatically" switch). The countdown, both switches (reader gear panel and /settings) and their en + km keys are
   gone; the end of an episode now waits for "Read next". `settings.autoNext` stays in the store and in the
   `/me/settings` sync (`comics.autoNext`) because it is part of the API contract; nothing reads it any more.
+- V2-95 (P6-03) **Key-flow e2e suite, test choices**: the admin screens in flows 3 and 4 use a 1280x900 window in
+  the project's browser (the admin shell is desktop only). Flow 3 uses three accounts. Flow 4 uses the full wizard UI
+  with a real cover upload and a Telegram handle, so "contact" is pre-ticked; "creator fixes" is the Mark fixed
+  button, and the series is unpublished at the end. Accounts outside flow 1 sign up through the API. Flow 5 checks
+  four extra pages after the language switch (English URLs redirect to `/km/...`). Flow 6 buys the 10 pack with the
+  simulator and opens the receipt from the purchase history. The nightly run is at 03:00 ICT (cron `0 20 * * *`).
+- V2-96 (P6-03) **Key-flow e2e suite, how it runs**: it needs the real backend; `playwright.config.ts` skips
+  `**/*.real.spec.ts`, so the demo suite keeps its 68 tests and `ci.yml` is unchanged. Env: `E2E_BASE_URL`,
+  `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (the staging admin signs in through Node fetch so the password never
+  reaches a trace; session `remember:false`, signed out after each test; the access JWT lasts up to 15 min),
+  `E2E_PAYMENT=simulator|sandbox`, `E2E_EMAIL_CODE` (default 123456). Locally the helpers grant admin with psql and
+  clear Redis `phumreader:rl:signup:*`. Real-mode e2e runs and builds must not overlap (shared `.next` and
+  `test-results`); rebuild `.next` for demo before serving it to the demo suite. The suite does not delete the
+  accounts it creates.
+- V2-97 (P6-03) **Open before staging can run the flows**: (a) the simulator on staging needs a backend switch
+  (allowed on staging, never in prod); not built. (b) The sign-up limit is 10 per IP per hour but one run makes about
+  21 sign-ups (7 per device): staging needs a higher limit or an allow-listed runner. (c) Flow 4 needs image storage
+  on staging (R2 with CORS; the free setup has none). (d) The Vercel `/api` rewrite with cookie domain and CSRF is
+  untried with this suite. App findings, not fixed: a guest `POST /api/v1/auth/refresh` 401 never finishes in the
+  browser, so guests never reach `networkidle`; genres picked in the Welcome setup can be lost on a full reload within
+  about a second (`welcome-flow.tsx` `finish()` saves in the background); flow 2 and `real.spec.ts` test 4 stop
+  working on 2026-11-26 because every coin-locked seed episode of glass-compass is Fast Pass with a fixed free date
+  (seed dates should become relative to today).
