@@ -1,6 +1,7 @@
 import type { Series } from "@/data/types"
 import { toSeries } from "@/lib/api/catalog"
 import { api, refreshSession, type Schemas } from "@/lib/api/client"
+import type { EpisodeOverlay } from "@/lib/webtoon-overlay"
 
 /** The signed-in creator's own series and becoming a creator, from the real API (P4-13). */
 
@@ -108,8 +109,14 @@ export const unpublishSeries = (id: string) => api.post<SeriesEdit>(`/creator/se
 
 // ---------------------------------------------------------------- episodes
 
-export type EpisodeEdit = Schemas["EpisodeEdit"]
-export type EpisodeInput = Schemas["EpisodeInput"]
+/** The saved episode; `overlay` (T47) is its webtoon text layer, null or missing when it has none. */
+export type EpisodeEdit = Omit<Schemas["EpisodeEdit"], "overlay"> & { overlay?: EpisodeOverlay | null }
+/**
+ * An episode save. Every save replaces the whole episode: `overlay` left out or null deletes a saved text layer (T47,
+ * V21-09); it needs one entry per image (422 `overlay_mismatch`), comics only (422 `overlay_not_for_novels`) and at
+ * most 512 KB (422 `overlay_too_large`).
+ */
+export type EpisodeInput = Omit<Schemas["EpisodeInput"], "overlay"> & { overlay?: EpisodeOverlay | null }
 export type MyEpisode = Schemas["CreatorEpisode"]
 
 export const fetchMyEpisodes = (seriesId: string) => api.get<MyEpisode[]>(`/creator/series/${seriesId}/episodes`)

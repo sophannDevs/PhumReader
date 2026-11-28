@@ -13,6 +13,7 @@ import { ComicEndSection } from "@/components/pr/comic-end-section"
 import { EmptyState } from "@/components/pr/empty-state"
 import { ErrorState } from "@/components/pr/error-state"
 import { FastPassLockCard } from "@/components/pr/fast-pass-lock-card"
+import { PanelWithOverlay } from "@/components/pr/panel-overlay"
 import { comicVars } from "@/components/pr/reader-theme"
 import { StarsBackground } from "@/components/pr/stars-background"
 import { ResumeChip } from "@/components/pr/resume-chip"
@@ -28,6 +29,7 @@ import { useLockedEpisode, useReloadWhenUnlocked } from "@/lib/use-locked-redire
 import { arrowStep, useReaderNav } from "@/lib/use-reader-nav"
 import { useReadingPosition } from "@/lib/use-reading-position"
 import { cn } from "@/lib/utils"
+import { STRIP_WIDTH, type EpisodeOverlay } from "@/lib/webtoon-overlay"
 
 export function ReaderSkeleton() {
   return (
@@ -88,6 +90,7 @@ export function ComicReader({ slug, n }: { slug: string; n: number }) {
       episode={d.episode}
       total={d.total}
       panels={d.panels}
+      overlay={d.overlay ?? null}
       commentsEnabled={d.commentsEnabled !== false}
       refetch={query.refetch}
     />
@@ -99,6 +102,8 @@ type BodyProps = {
   episode: Episode
   total: number
   panels: Panel[]
+  /** Real API (T47): the webtoon text layer, one entry per panel */
+  overlay?: EpisodeOverlay | null
   lockedByApi?: boolean
   /** Real API (V21-02): false when the episode's or the series' comments switch is off (no comment box) */
   commentsEnabled?: boolean
@@ -118,7 +123,7 @@ function ComicReaderBody(props: BodyProps) {
 type Nav = ReturnType<typeof useReaderNav>
 
 /** Mounted once the store and the episode list are known (the saved place is read on mount). */
-function ComicReaderView({ series, episode, total, panels, commentsEnabled = true, nav, pageMode }: BodyProps & { nav: Nav; pageMode: boolean }) {
+function ComicReaderView({ series, episode, total, panels, overlay = null, commentsEnabled = true, nav, pageMode }: BodyProps & { nav: Nav; pageMode: boolean }) {
   const t = useTranslations("reader")
   const loc = useLocalize()
   const user = useUser()
@@ -248,15 +253,14 @@ function ComicReaderView({ series, episode, total, panels, commentsEnabled = tru
               onClick={pagePrev}
               className="absolute inset-y-0 left-0 z-[2] w-[35%] cursor-w-resize outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset disabled:cursor-default"
             />
-            <Image
+            {/* Page by page shows one panel with its text layer; the strip's gaps do not apply. */}
+            <PanelWithOverlay
               key={panels[pg].src}
-              src={panels[pg].src}
-              alt={panels[pg].alt}
-              width={panels[pg].width}
-              height={panels[pg].height}
+              panel={panels[pg]}
+              overlay={overlay?.panels[pg]}
+              meta={overlay}
               sizes={saveData ? "(min-width: 800px) 400px, 50vw" : "(min-width: 800px) 800px, 100vw"}
               priority
-              className="block h-auto w-full"
             />
             <button
               type="button"
@@ -280,7 +284,7 @@ function ComicReaderView({ series, episode, total, panels, commentsEnabled = tru
           </div>
         </>
       ) : (
-        <Strip panels={panels} narrow={narrow} saveData={saveData} title={title} />
+        <Strip panels={panels} overlay={overlay} narrow={narrow} saveData={saveData} title={title} />
       )}
 
       {showEnd ? (
@@ -302,14 +306,29 @@ function ComicReaderView({ series, episode, total, panels, commentsEnabled = tru
   )
 }
 
-/** The scroll strip: 800 px (560 px narrow) of panels on white. */
-const Strip = memo(function Strip({ panels, narrow, saveData, title }: { panels: Panel[]; narrow: boolean; saveData: boolean; title: string }) {
+/**
+ * The scroll strip: 800 px (560 px narrow) of panels on white, each with its text layer (T47). A panel's `gapAfter` is
+ * in pixels of an 800 px strip, so it scales with the strip (the article is the size container for the cqw).
+ */
+const Strip = memo(function Strip({
+  panels,
+  overlay,
+  narrow,
+  saveData,
+  title,
+}: {
+  panels: Panel[]
+  overlay: EpisodeOverlay | null
+  narrow: boolean
+  saveData: boolean
+  title: string
+}) {
   const t = useTranslations("reader")
   return (
     <article
       aria-label={title}
       className={cn(
-        "mx-auto flex w-full flex-col bg-white transition-[max-width] duration-200 motion-reduce:transition-none",
+        "mx-auto flex w-full flex-col bg-white transition-[max-width] duration-200 [container-type:inline-size] motion-reduce:transition-none",
         narrow ? "max-w-[560px]" : "max-w-[800px]"
       )}
     >
@@ -317,18 +336,20 @@ const Strip = memo(function Strip({ panels, narrow, saveData, title }: { panels:
       {panels.length === 0 ? (
         <EmptyState title={t("noPages")} description={t("noPagesDesc")} className="min-h-[50vh] justify-center bg-background text-foreground [&_p]:text-muted-foreground" />
       ) : null}
-      {panels.map((p, i) => (
-        <Image
-          key={p.src}
-          src={p.src}
-          alt={p.alt}
-          width={p.width}
-          height={p.height}
-          sizes={saveData ? "(min-width: 800px) 400px, 50vw" : "(min-width: 800px) 800px, 100vw"}
-          priority={i < 2}
-          className="block h-auto w-full"
-        />
-      ))}
+      {panels.map((p, i) => {
+        const layer = overlay?.panels[i]
+        return (
+          <PanelWithOverlay
+            key={p.src}
+            panel={p}
+            overlay={layer}
+            meta={overlay}
+            sizes={saveData ? "(min-width: 800px) 400px, 50vw" : "(min-width: 800px) 800px, 100vw"}
+            priority={i < 2}
+            style={layer?.gapAfter ? { marginBottom: `calc(${layer.gapAfter} / ${STRIP_WIDTH} * 100cqw)` } : undefined}
+          />
+        )
+      })}
     </article>
   )
 })

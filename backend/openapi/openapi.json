@@ -2511,7 +2511,7 @@
         "tags" : [ "creator" ]
       },
       "post" : {
-        "description" : "publish.mode is DRAFT, NOW or SCHEDULED (with publish.at, an instant in the future). Comics send imageUploadIds in reading order (at most 100, 200 MB), novels send blocks. fastPass null means free; otherwise 3-10 coins and free after 1-90 days (defaults 5 and 7). useSeriesFastPass true takes the series' Fast Pass instead (fastPass must be null, 400 fields.fastPass = not_with_series_fast_pass): on, 5 coins and free after ceil(ahead x 7 / max(1, update days)) days; off, free. number null takes the next free number.",
+        "description" : "publish.mode is DRAFT, NOW or SCHEDULED (with publish.at, an instant in the future). Comics send imageUploadIds in reading order (at most 100, 200 MB), novels send blocks. fastPass null means free; otherwise 3-10 coins and free after 1-90 days (defaults 5 and 7). useSeriesFastPass true takes the series' Fast Pass instead (fastPass must be null, 400 fields.fastPass = not_with_series_fast_pass): on, 5 coins and free after ceil(ahead x 7 / max(1, update days)) days; off, free. number null takes the next free number. Comics may send overlay (V21-09): the bubbles, scene text and sound effects from a webtoon HTML import, one entry per image; 422 overlay_not_for_novels, overlay_mismatch (not one entry per image) or overlay_too_large (over 512 KB).",
         "operationId" : "createEpisode",
         "parameters" : [ {
           "in" : "path",
@@ -2642,7 +2642,7 @@
         "tags" : [ "creator" ]
       },
       "put" : {
-        "description" : "Send the whole episode. A published episode stays published (publish.mode NOW); drafts and scheduled episodes can change mode. useSeriesFastPass true answers 400 fields.useSeriesFastPass = new_episodes_only. A hidden episode stays hidden.",
+        "description" : "Send the whole episode. A published episode stays published (publish.mode NOW); drafts and scheduled episodes can change mode. useSeriesFastPass true answers 400 fields.useSeriesFastPass = new_episodes_only. A hidden episode stays hidden. overlay is replaced too: null or left out deletes it (same 422s as when adding).",
         "operationId" : "updateEpisode",
         "parameters" : [ {
           "in" : "path",
@@ -6231,6 +6231,102 @@
         },
         "required" : [ "bookmarked" ]
       },
+      "Bubble" : {
+        "type" : "object",
+        "properties" : {
+          "shape" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 40,
+            "minLength" : 1
+          },
+          "size" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "maximum" : 20,
+            "minimum" : 0.5
+          },
+          "tail" : {
+            "type" : [ "string", "null" ],
+            "pattern" : "^(up|down)$"
+          },
+          "tailX" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0
+          },
+          "text" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "type" : {
+            "type" : "string",
+            "pattern" : "^(dialogue|thought|shout|memory|narration)$"
+          },
+          "w" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "x" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0
+          },
+          "y" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "text", "type", "w", "x", "y" ]
+      },
+      "BubbleShape" : {
+        "type" : "object",
+        "properties" : {
+          "f" : {
+            "type" : "string",
+            "pattern" : "^[MmLlHhVvCcSsQqTtAaZz0-9eE.,\\s+-]{1,20000}$"
+          },
+          "h" : {
+            "type" : "number",
+            "format" : "double",
+            "exclusiveMinimum" : 0,
+            "maximum" : 10000
+          },
+          "i" : {
+            "type" : "string",
+            "pattern" : "^[MmLlHhVvCcSsQqTtAaZz0-9eE.,\\s+-]{1,20000}$"
+          },
+          "id" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 1
+          },
+          "p" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number",
+              "format" : "double",
+              "maximum" : 100,
+              "minimum" : 0
+            },
+            "maxItems" : 4,
+            "minItems" : 4
+          },
+          "w" : {
+            "type" : "number",
+            "format" : "double",
+            "exclusiveMinimum" : 0,
+            "maximum" : 10000
+          }
+        },
+        "required" : [ "f", "h", "i", "id", "p", "w" ]
+      },
       "ChangeEmailRequest" : {
         "type" : "object",
         "properties" : {
@@ -7191,6 +7287,51 @@
         },
         "required" : [ "email" ]
       },
+      "EnvText" : {
+        "type" : "object",
+        "properties" : {
+          "rot" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 180,
+            "minimum" : -180
+          },
+          "size" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 20,
+            "minimum" : 0.5
+          },
+          "style" : {
+            "type" : "string",
+            "pattern" : "^(hand|sign|screen)$"
+          },
+          "text" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "w" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "x" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0
+          },
+          "y" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "rot", "size", "style", "text", "x", "y" ]
+      },
       "EpisodeContent" : {
         "type" : "object",
         "properties" : {
@@ -7215,6 +7356,9 @@
           },
           "next" : {
             "$ref" : "#/components/schemas/EpisodeSummary"
+          },
+          "overlay" : {
+            "$ref" : "#/components/schemas/EpisodeOverlay"
           },
           "panels" : {
             "type" : "array",
@@ -7272,6 +7416,9 @@
           "number" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "overlay" : {
+            "$ref" : "#/components/schemas/EpisodeOverlay"
           },
           "panels" : {
             "type" : "array",
@@ -7339,6 +7486,9 @@
             "format" : "int32",
             "minimum" : 1
           },
+          "overlay" : {
+            "$ref" : "#/components/schemas/EpisodeOverlay"
+          },
           "publish" : {
             "$ref" : "#/components/schemas/Publish"
           },
@@ -7369,6 +7519,50 @@
           }
         },
         "required" : [ "liked", "likes" ]
+      },
+      "EpisodeOverlay" : {
+        "type" : "object",
+        "properties" : {
+          "bubbleSize" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 10,
+            "minimum" : 1
+          },
+          "names" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 60,
+              "minLength" : 0
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "panels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PanelOverlay"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          },
+          "shapes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BubbleShape"
+            },
+            "maxItems" : 60,
+            "minItems" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "bubbleSize", "names", "panels", "shapes", "version" ]
       },
       "EpisodeSummary" : {
         "type" : "object",
@@ -8070,6 +8264,42 @@
           }
         },
         "required" : [ "alt", "height", "src", "width" ]
+      },
+      "PanelOverlay" : {
+        "type" : "object",
+        "properties" : {
+          "bubbles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Bubble"
+            },
+            "maxItems" : 40,
+            "minItems" : 0
+          },
+          "env" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EnvText"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "gapAfter" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 400,
+            "minimum" : 0
+          },
+          "sfx" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Sfx"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "bubbles", "env", "gapAfter", "sfx" ]
       },
       "PanelView" : {
         "type" : "object",
@@ -9178,6 +9408,47 @@
           }
         },
         "required" : [ "action" ]
+      },
+      "Sfx" : {
+        "type" : "object",
+        "properties" : {
+          "rot" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 180,
+            "minimum" : -180
+          },
+          "size" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 20,
+            "minimum" : 0.5
+          },
+          "text" : {
+            "type" : "string",
+            "maxLength" : 400,
+            "minLength" : 0
+          },
+          "w" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "x" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0
+          },
+          "y" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 100,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "rot", "size", "text", "x", "y" ]
       },
       "SignupRequest" : {
         "type" : "object",

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<title>The Lantern Boat · Episode 1</title>
+<!-- T47 test fixture: a km_tool-style webtoon viewer page. The import only reads the two data scripts below. -->
+<style>
+  .panel { position: relative; container-type: inline-size; }
+  .panel img { display: block; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<main id="strip"></main>
+
+<script id="km-data">
+const META = {"title": "The Lantern Boat", "episodeTag": "EP01", "footer": "To be continued", "editable": true, "bubbleSize": 3.4, "names": ["សុខា ចាន់", "Dara Vann"]};
+const PANELS = [
+  {
+    "src": "../../05_panels/ep01/panel_001.png",
+    "alt": "panel 001",
+    "gapAfter": 40,
+    "bubbles": [
+      {"type": "narration", "text": "Phnom Penh, the night before the water festival; the river is full of lights.", "x": 50, "y": 10, "w": 80},
+      {"type": "dialogue", "text": "សុខា ចាន់! មកទីនេះ!", "x": 30, "y": 62, "w": 40, "tail": "down", "tailX": 30},
+      {"type": "thought", "text": "Where did Dara Vann go?", "x": 70, "y": 40, "w": 36}
+    ],
+    "env": [
+      {"text": "OPEN", "x": 82, "y": 22, "size": 3, "rot": -8, "style": "sign"}
+    ],
+    "sfx": []
+  },
+  {
+    "src": "../../05_panels/ep01/panel_002.png",
+    "alt": "panel 002",
+    "gapAfter": 0,
+    "bubbles": [
+      {"type": "shout", "text": "ចាំខ្ញុំផង!!", "x": 50, "y": 30, "w": 40, "shape": 1},
+      {"type": "memory", "text": "Grandmother said: <\/script> is not a spell.", "x": 40, "y": 70, "w": 50, "tail": "up", "shape": 2},
+      {"type": "dialogue", "text": "A bubble with a shape that is not in the file.", "x": 60, "y": 88, "w": 44, "shape": 99}
+    ],
+    "env": [
+      {"text": "សួស្តី", "x": 20, "y": 50, "size": 2.6, "rot": 0, "style": "screen", "w": 30}
+    ],
+    "sfx": [
+      {"text": "ប៉ុង!", "x": 78, "y": 14, "size": 7, "rot": 12}
+    ]
+  },
+  {
+    "src": "../../05_panels/ep01/panel_003.png",
+    "alt": "panel 003",
+    "bubbles": [],
+    "env": [
+      {"text": "for Dara", "x": 50, "y": 80, "size": 4, "rot": -4, "style": "hand"}
+    ],
+    "sfx": [
+      {"text": "SPLASH", "x": 50, "y": 40, "size": 9, "rot": -10, "w": 60}
+    ]
+  }
+];
+</script>
+
+<script id="km-shapes">
+const BUBBLE_SHAPES = [
+  {"id": 1, "w": 200, "h": 120, "p": [18, 12, 18, 12], "f": "M100 4 L120 30 L196 20 L150 60 L196 100 L120 90 L100 116 L80 90 L4 100 L50 60 L4 20 L80 30 Z", "i": "M100 4 L120 30 L196 20 L150 60 L196 100 L120 90 L100 116 L80 90 L4 100 L50 60 L4 20 L80 30 Z M100 10 L82 34 L16 26 L56 60 L16 94 L82 86 L100 110 L118 86 L184 94 L144 60 L184 26 L118 34 Z"},
+  {"id": 2, "w": 200, "h": 100, "p": [12, 8, 12, 8], "f": "M10 50 C10 10 190 10 190 50 C190 90 10 90 10 50 Z", "i": "M10 50 C10 10 190 10 190 50 C190 90 10 90 10 50 Z M14 50 C14 86 186 86 186 50 C186 14 14 14 14 50 Z"},
+  {"id": 3, "w": 100, "h": 100, "p": [10, 10, 10, 10], "f": "M0 0 H100 V100 H0 Z", "i": "M0 0 H100 V100 H0 Z M3 3 V97 H97 V3 Z"}
+];
+</script>
+
+<script>
+  // The viewer itself (not read by the import).
+  for (const p of PANELS) {
+    const panel = document.createElement("div");
+    panel.className = "panel";
+    const img = new Image();
+    img.src = p.src;
+    panel.appendChild(img);
+    document.getElementById("strip").appendChild(panel);
+  }
+</script>
+</body>
+</html>

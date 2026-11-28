@@ -5,6 +5,7 @@ import type { ChapterData, EpisodeData, HomeData, SeriesDetail } from "@/lib/api
 export type { SeriesDetail }
 import { formatCount, formatDate } from "@/lib/format"
 import { genreFromSlug, genreSlug } from "@/lib/routes"
+import { episodeOverlaySchema, type EpisodeOverlay } from "@/lib/webtoon-overlay"
 
 /**
  * The catalog from the real API (Stage 1 Step 5 part 2), in the shapes the pages already use
@@ -169,6 +170,13 @@ export async function fetchEpisodes(slug: string): Promise<Episode[]> {
   return list.map((e) => toEpisode(e, PLACEHOLDER_COVER))
 }
 
+/** The API's text layer, checked once more (the reader draws it); null when there is none or it does not fit. */
+export function toOverlay(o: Schemas["EpisodeOverlay"] | null | undefined): EpisodeOverlay | null {
+  if (!o) return null
+  const parsed = episodeOverlaySchema.safeParse(o)
+  return parsed.success ? parsed.data : null
+}
+
 /** null when the series or episode does not exist; a locked episode throws 402 `episode_locked`. */
 export async function fetchEpisode(slug: string, n: number): Promise<EpisodeData | null> {
   const c = await notFoundAsNull(api.get<Schemas["EpisodeContent"]>(`/series/${slug}/episodes/${n}`))
@@ -182,6 +190,8 @@ export async function fetchEpisode(slug: string, n: number): Promise<EpisodeData
     viewer: marksOf(c),
     // false when the episode's or the series' comments switch is off (V21-02): the reader hides the comment box.
     commentsEnabled: c.commentsEnabled,
+    // T47: the webtoon text layer (never sent for a locked episode); null when there is none.
+    overlay: toOverlay(c.overlay),
   }
 }
 

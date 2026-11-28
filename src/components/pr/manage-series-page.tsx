@@ -388,6 +388,8 @@ function RealManage({ id }: { id: string }) {
               : { mode: "draft" },
         imageUploadIds: s.type === "comic" ? cur.panels.map((p) => p.uploadId) : null,
         blocks: s.type === "comic" ? null : cur.blocks.map((b) => ({ type: b.type, text: b.text })),
+        // T47: every save replaces the whole episode and a missing overlay deletes the saved text layer, so keep it.
+        overlay: s.type === "comic" ? (cur.overlay ?? null) : null,
       })
       await refresh()
     },

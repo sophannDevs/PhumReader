@@ -1,3 +1,4 @@
+import path from "node:path"
 import { expect, test, type Page } from "@playwright/test"
 import { CREATOR, SOKHA, png, seed, visible } from "./helpers"
 
@@ -56,6 +57,51 @@ test.describe("Creator tools (demo)", () => {
     await visible(page.getByRole("button", { name: /^Schedule for / })).click()
     await expect(visible(page.getByText(/^Fix \d things? before publishing$/))).toBeVisible()
     await noSidewaysScroll(page)
+  })
+
+  test("Upload episode: import a webtoon HTML episode with its text layer (T47)", async ({ page }) => {
+    const dir = path.resolve("e2e/fixtures/webtoon")
+    const file = (name: string) => path.join(dir, name)
+    await seed(page, { user: CREATOR })
+    await page.goto("/creator/upload?series=C1")
+    await expect(visible(page.getByText("River Lantern · Episode 25"))).toBeVisible()
+
+    // The html and the three panels, picked in another order: the report, then the file's order.
+    await visible(page.getByRole("button", { name: "Import from webtoon HTML" })).click()
+    const dialog = visible(page.getByRole("dialog", { name: "Import a webtoon episode" }))
+    await dialog.getByTestId("webtoon-files").setInputFiles([file("panel_003.png"), file("index.html"), file("panel_001.png"), file("panel_002.png")])
+    await expect(dialog.getByRole("status")).toHaveText("3 of 3 panels found")
+    await dialog.getByRole("button", { name: "Import 3 panels" }).click()
+    await expect(dialog).toBeHidden()
+    const list = visible(page.getByRole("list", { name: "Images in reading order" }))
+    await expect(list.locator("li span.font-medium")).toHaveText(["panel_001.png", "panel_002.png", "panel_003.png"])
+    await expect(visible(page.locator("#up-title"))).toHaveValue("The Lantern Boat")
+    await expect(visible(page.locator("li", { hasText: "Images ready (3/3) (done)" }))).toBeVisible({ timeout: 20_000 })
+
+    // The full preview draws the bubbles over the panels, inside them.
+    await visible(page.getByRole("button", { name: "Preview full episode" })).click()
+    const sheet = visible(page.getByRole("dialog", { name: "Preview full episode" }))
+    const bubble = sheet.getByText("Where did Dara Vann go?")
+    await expect(bubble).toBeVisible()
+    await expect(sheet.getByText("ប៉ុង!")).toHaveAttribute("lang", "km")
+    // (measured again until the sheet has finished sliding in)
+    await expect(async () => {
+      const panelBox = (await sheet.locator("[data-panel-overlay]").first().boundingBox())!
+      const bubbleBox = (await bubble.boundingBox())!
+      expect(bubbleBox.x).toBeGreaterThanOrEqual(panelBox.x)
+      expect(bubbleBox.x + bubbleBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1)
+    }).toPass()
+    await page.keyboard.press("Escape")
+    await expect(sheet).toBeHidden()
+    await noSidewaysScroll(page)
+
+    // Without panel_002.png the import names it and stays blocked.
+    await visible(page.getByRole("button", { name: "Import from webtoon HTML" })).click()
+    await dialog.getByTestId("webtoon-files").setInputFiles([file("index.html"), file("panel_001.png"), file("panel_003.png")])
+    await expect(dialog.getByRole("status")).toHaveText("2 of 3 panels found")
+    await expect(dialog.getByRole("alert")).toHaveText("Missing: panel_002.png. Add these images to import the episode.")
+    await expect(dialog.getByText("This replaces the 3 images already in the list.")).toBeHidden()
+    await expect(dialog.getByRole("button", { name: "Import 3 panels" })).toBeDisabled()
   })
 
   test("Manage series: tabs, hiding an episode and the empty filter", async ({ page }) => {

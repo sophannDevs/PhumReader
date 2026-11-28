@@ -3,6 +3,7 @@ package app.phumreader.series.service;
 import app.phumreader.series.domain.AgeRating;
 import app.phumreader.series.domain.SeriesStatus;
 import app.phumreader.series.domain.SeriesType;
+import app.phumreader.series.domain.overlay.EpisodeOverlay;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -121,6 +122,10 @@ public final class CreatorInput {
      *     {@code false}: {@code fastPass} decides, as before
      * @param imageUploadIds comics: finished PANEL uploads in reading order (at most 100)
      * @param blocks novels: the chapter text
+     * @param overlay comics: the text layer imported from a webtoon HTML file (V21-09), one entry
+     *     per image in {@code imageUploadIds}. Every save replaces it: null or left out deletes it.
+     *     422 {@code overlay_not_for_novels}, {@code overlay_mismatch} (not one entry per image) or
+     *     {@code overlay_too_large} (over 512 KB of JSON)
      */
     public record EpisodeInput(
             @NotBlank @Size(max = 120) String title,
@@ -132,5 +137,6 @@ public final class CreatorInput {
             @Nullable Boolean useSeriesFastPass,
             @NotNull @Valid Publish publish,
             @Nullable @Size(max = 100) List<UUID> imageUploadIds,
-            @Nullable @Size(max = 2000) List<@Valid Block> blocks) {}
+            @Nullable @Size(max = 2000) List<@Valid Block> blocks,
+            @Nullable @Valid EpisodeOverlay overlay) {}
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MAX_IMAGE_BYTES, readSize, uploadImage, UploadError } from "@/lib/api/uploads"
 import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from "@/lib/creator-studio"
+import type { PanelOverlay } from "@/lib/webtoon-overlay"
 
 /** A19: at most 100 images and 200 MB per episode; a few files travel at once. */
 export const MAX_PANELS = 100
@@ -23,6 +24,8 @@ export type PanelItem = {
   width?: number
   height?: number
   error?: UploadError
+  /** T47: this panel's text layer from a webtoon HTML import; it moves with the panel. */
+  overlay?: PanelOverlay
 }
 
 /** Sends one checked file and resolves with its upload id (the real API, or the demo's simulated upload). */
@@ -108,19 +111,24 @@ export function usePanelUploads(initial: PanelItem[] = [], options: { upload?: P
     count.current = items.length
   }, [items.length])
 
-  const add = useCallback((list: File[]) => {
-    const room = Math.max(0, MAX_PANELS - count.current)
-    setTooMany(list.length > room)
-    const created = list.slice(0, room).map((file): PanelItem => {
-      const key = `new-${++counter}`
-      const preview = URL.createObjectURL(file)
-      previews.current.add(preview)
-      files.current.set(key, file)
-      return { key, name: file.name, bytes: file.size, preview, status: "queued", progress: 0, uploadId: null }
-    })
-    count.current += created.length
-    setItems((all) => [...all, ...created])
+  const queue = useCallback((file: File, overlay?: PanelOverlay): PanelItem => {
+    const key = `new-${++counter}`
+    const preview = URL.createObjectURL(file)
+    previews.current.add(preview)
+    files.current.set(key, file)
+    return { key, name: file.name, bytes: file.size, preview, status: "queued", progress: 0, uploadId: null, ...(overlay ? { overlay } : {}) }
   }, [])
+
+  const add = useCallback(
+    (list: File[]) => {
+      const room = Math.max(0, MAX_PANELS - count.current)
+      setTooMany(list.length > room)
+      const created = list.slice(0, room).map((file) => queue(file))
+      count.current += created.length
+      setItems((all) => [...all, ...created])
+    },
+    [queue]
+  )
 
   const remove = useCallback((key: string) => {
     aborts.current.get(key)?.abort()
@@ -156,6 +164,26 @@ export function usePanelUploads(initial: PanelItem[] = [], options: { upload?: P
     setItems([])
   }, [])
 
+  /**
+   * T47: replaces the whole list with the panels of a webtoon HTML import, in its order, each with its text layer
+   * (`overlays[i]` belongs to `files[i]`). What was still being sent is stopped, and the blob: previews of the
+   * replaced files are freed (saved panels use server URLs, which are never in `previews`).
+   */
+  const importPanels = useCallback(
+    (list: File[], overlays: (PanelOverlay | undefined)[]) => {
+      aborts.current.forEach((c) => c.abort())
+      previews.current.forEach((u) => URL.revokeObjectURL(u))
+      previews.current.clear()
+      files.current.clear()
+      started.current.clear()
+      setTooMany(list.length > MAX_PANELS)
+      const created = list.slice(0, MAX_PANELS).map((file, i) => queue(file, overlays[i]))
+      count.current = created.length
+      setItems(created)
+    },
+    [queue]
+  )
+
   const summary = useMemo(
     () => ({
       total: items.length,
@@ -169,7 +197,7 @@ export function usePanelUploads(initial: PanelItem[] = [], options: { upload?: P
     [items]
   )
 
-  return { items, add, remove, moveTo, retry, clear, tooMany, ...summary }
+  return { items, add, remove, moveTo, retry, clear, importPanels, tooMany, ...summary }
 }
 
 export type PanelUploads = ReturnType<typeof usePanelUploads>

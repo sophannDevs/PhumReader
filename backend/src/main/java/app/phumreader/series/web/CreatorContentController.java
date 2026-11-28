@@ -249,7 +249,10 @@ class CreatorContentController {
                             + " true takes the series' Fast Pass instead (fastPass must be null, 400"
                             + " fields.fastPass = not_with_series_fast_pass): on, 5 coins and free"
                             + " after ceil(ahead x 7 / max(1, update days)) days; off, free. number"
-                            + " null takes the next free number.")
+                            + " null takes the next free number. Comics may send overlay (V21-09): the"
+                            + " bubbles, scene text and sound effects from a webtoon HTML import, one"
+                            + " entry per image; 422 overlay_not_for_novels, overlay_mismatch (not one"
+                            + " entry per image) or overlay_too_large (over 512 KB).")
     EpisodeEdit createEpisode(
             @Parameter(hidden = true) @AuthenticationPrincipal CurrentUser user,
             @PathVariable UUID id,
@@ -264,7 +267,8 @@ class CreatorContentController {
                     "Send the whole episode. A published episode stays published (publish.mode NOW);"
                             + " drafts and scheduled episodes can change mode. useSeriesFastPass"
                             + " true answers 400 fields.useSeriesFastPass = new_episodes_only. A"
-                            + " hidden episode stays hidden.")
+                            + " hidden episode stays hidden. overlay is replaced too: null or left out"
+                            + " deletes it (same 422s as when adding).")
     EpisodeEdit updateEpisode(
             @Parameter(hidden = true) @AuthenticationPrincipal CurrentUser user,
             @PathVariable UUID id,

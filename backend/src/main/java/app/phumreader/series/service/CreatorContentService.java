@@ -14,6 +14,7 @@ import app.phumreader.series.domain.ReviewItem;
 import app.phumreader.series.domain.SeriesStatus;
 import app.phumreader.series.domain.SeriesType;
 import app.phumreader.series.domain.SeriesVisibility;
+import app.phumreader.series.domain.overlay.EpisodeOverlay;
 import app.phumreader.series.repository.CreatorQueries.EditRow;
 import app.phumreader.series.repository.CreatorQueries.ReviewRow;
 import app.phumreader.series.repository.CreatorWrites;
@@ -32,6 +33,7 @@ import app.phumreader.series.service.CreatorViews.CreatorEpisode;
 import app.phumreader.series.service.CreatorViews.EpisodeEdit;
 import app.phumreader.series.service.CreatorViews.PanelView;
 import app.phumreader.series.service.CreatorViews.SeriesEdit;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -43,11 +45,13 @@ import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,6 +71,9 @@ public class CreatorContentService {
     static final int MAX_IMAGES = 100;
 
     static final long MAX_EPISODE_BYTES = 200L * 1024 * 1024;
+
+    /** V21-09: an episode's overlay is at most 512 KB of JSON. */
+    static final int MAX_OVERLAY_BYTES = 512 * 1024;
 
     /** A3: default Fast Pass is 5 coins, free after 7 days. */
     static final int DEFAULT_PRICE = 5;
@@ -548,7 +555,11 @@ public class CreatorContentService {
     }
 
     /** The episode's content after checking the uploads and the rules for its type. */
-    private record Content(List<PanelRow> panels, @Nullable String blocksJson, int words) {}
+    private record Content(
+            List<PanelRow> panels,
+            @Nullable String overlayJson,
+            @Nullable String blocksJson,
+            int words) {}
 
     private Content content(CurrentUser user, EditRow series, EpisodeInput in) {
         boolean live = in.publish().mode() != PublishMode.DRAFT;
@@ -585,7 +596,11 @@ public class CreatorContentService {
                 throw ApiException.invalidField(
                         "imageUploadIds", "episode_too_large", "An episode can be at most 200 MB.");
             }
-            return new Content(panels, null, 0);
+            return new Content(panels, overlayJson(in.overlay(), ids.size()), null, 0);
+        }
+        if (in.overlay() != null) {
+            throw overlayError(
+                    "overlay_not_for_novels", "Only comic episodes can have a text overlay.");
         }
         if (in.imageUploadIds() != null && !in.imageUploadIds().isEmpty()) {
             throw ApiException.invalidField(
@@ -613,18 +628,54 @@ public class CreatorContentService {
                     "blocks", "required", "Write the chapter before publishing.");
         }
         if (clean.isEmpty()) {
-            return new Content(List.of(), null, 0);
+            return new Content(List.of(), null, null, 0);
         }
         try {
-            return new Content(List.of(), json.writeValueAsString(clean), words);
+            return new Content(List.of(), null, json.writeValueAsString(clean), words);
         } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
 
+    /**
+     * The overlay as JSON for storage, or null when there is none (V21-09). 422 {@code
+     * overlay_mismatch} when it does not have one entry per panel, {@code overlay_too_large} over
+     * 512 KB.
+     */
+    private @Nullable String overlayJson(@Nullable EpisodeOverlay overlay, int panelCount) {
+        if (overlay == null) {
+            return null;
+        }
+        if (overlay.panels().size() != panelCount) {
+            throw overlayError(
+                    "overlay_mismatch",
+                    "The overlay has "
+                            + overlay.panels().size()
+                            + " panels but the episode has "
+                            + panelCount
+                            + ".");
+        }
+        String text;
+        try {
+            text = json.writeValueAsString(overlay);
+        } catch (JacksonException e) {
+            throw new IllegalStateException(e);
+        }
+        if (text.getBytes(StandardCharsets.UTF_8).length > MAX_OVERLAY_BYTES) {
+            throw overlayError("overlay_too_large", "The overlay can be at most 512 KB.");
+        }
+        return text;
+    }
+
+    private static ApiException overlayError(String code, String message) {
+        return new ApiException(
+                HttpStatus.UNPROCESSABLE_CONTENT, code, message, Map.of("overlay", code));
+    }
+
     private void saveContent(UUID episodeId, SeriesType type, Content c) {
         if (type == SeriesType.COMIC) {
             writes.replacePanels(episodeId, c.panels());
+            writes.replaceOverlay(episodeId, c.overlayJson());
         } else {
             writes.replaceChapter(episodeId, c.blocksJson(), c.words());
         }
@@ -746,6 +797,10 @@ public class CreatorContentService {
                 writes.panels(e.id()).stream()
                         .map(p -> new PanelView(p.uploadId(), p.url(), p.width(), p.height()))
                         .toList();
+        EpisodeOverlay overlay =
+                writes.overlay(e.id())
+                        .map(t -> json.readValue(t, EpisodeOverlay.class))
+                        .orElse(null);
         List<BlockView> blocks = List.of();
         int words = 0;
         var chapter = writes.chapter(e.id());
@@ -778,6 +833,7 @@ public class CreatorContentService {
                 e.commentsEnabled(),
                 e.hiddenAt(),
                 panels,
+                overlay,
                 blocks,
                 words);
     }

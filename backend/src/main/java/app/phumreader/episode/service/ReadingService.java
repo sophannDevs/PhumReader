@@ -12,6 +12,7 @@ import app.phumreader.episode.service.ReadingViews.Panel;
 import app.phumreader.episode.service.ReadingViews.ReaderState;
 import app.phumreader.media.service.ImageUrlSigner;
 import app.phumreader.series.domain.SeriesType;
+import app.phumreader.series.domain.overlay.EpisodeOverlay;
 import app.phumreader.series.service.CatalogRefs.EpisodeRef;
 import app.phumreader.series.service.CatalogRefs.SeriesRef;
 import app.phumreader.series.service.CatalogService;
@@ -80,6 +81,13 @@ public class ReadingService {
                                                 p.alt()))
                                 .toList()
                         : List.of();
+        // Only after requireAccess: a locked episode never sends its text.
+        EpisodeOverlay overlay =
+                comic
+                        ? queries.overlay(episode.id())
+                                .map(t -> json.readValue(t, EpisodeOverlay.class))
+                                .orElse(null)
+                        : null;
         ChapterRow chapter = comic ? null : queries.chapter(episode.id()).orElse(null);
         List<NovelBlock> blocks =
                 chapter == null
@@ -101,6 +109,7 @@ public class ReadingService {
                 catalog.neighbour(series, number, true).map(EpisodeRef::summary).orElse(null),
                 catalog.neighbour(series, number, false).map(EpisodeRef::summary).orElse(null),
                 panels,
+                overlay,
                 blocks,
                 episode.creatorNote(),
                 chapter == null ? 0 : chapter.wordCount(),

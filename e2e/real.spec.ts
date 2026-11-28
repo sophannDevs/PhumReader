@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import path from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import {
   expect,
@@ -804,6 +805,58 @@ test("12. Chapter page: a novel chapter from plain text (heading, scene break, q
   // A slug nobody made still answers "not found".
   await page.goto("/series/there-is-no-such-series");
   await expect(visible(page.getByRole("heading", { name: "We can’t find that page" }))).toBeVisible();
+  expect(
+    (await page.request.post(`/api/v1/creator/series/${id}/unpublish`, { headers: await apiHeaders() })).status(),
+  ).toBe(200);
+});
+
+test("12b. webtoon HTML import (T47): the panels and their text layer are saved, and readers see the bubbles inside the panels", async () => {
+  test.setTimeout(150_000);
+  const title = `E2E Webtoon ${stamp}`;
+  const { id, slug } = await makeSeries("comic", title);
+  const dir = path.resolve("e2e/fixtures/webtoon");
+  const file = (name: string) => path.join(dir, name);
+
+  await page.goto(`/creator/upload?series=${id}`);
+  await expect(visible(page.getByText(`${title} · Episode 1`))).toBeVisible();
+  await visible(page.getByRole("button", { name: "Import from webtoon HTML" })).click();
+  const dialog = visible(page.getByRole("dialog", { name: "Import a webtoon episode" }));
+  await dialog
+    .getByTestId("webtoon-files")
+    .setInputFiles([file("index.html"), file("panel_001.png"), file("panel_002.png"), file("panel_003.png")]);
+  await expect(dialog.getByRole("status")).toHaveText("3 of 3 panels found");
+  await dialog.getByRole("button", { name: "Import 3 panels" }).click();
+  await expect(visible(page.locator("#up-title"))).toHaveValue("The Lantern Boat");
+  await expect(visible(page.locator("li", { hasText: "Images ready (3/3) (done)" }))).toBeVisible({ timeout: 60_000 });
+  await visible(page.getByRole("radio", { name: /^Publish now/ })).click();
+  await visible(page.getByRole("button", { name: "Publish episode" })).click();
+  await expect(visible(page.getByRole("heading", { name: "Episode 1 is live" }))).toBeVisible({ timeout: 60_000 });
+
+  const saved = await (await page.request.get(`/api/v1/creator/series/${id}/episodes/1`)).json();
+  expect(saved.panels).toHaveLength(3);
+  expect(saved.overlay.panels).toHaveLength(3);
+  expect(saved.overlay.shapes.map((s: { id: string }) => s.id)).toEqual(["1", "2"]);
+
+  // The reader draws the bubbles over the panels and inside them, on a phone and on a desktop.
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/read/${slug}/1`);
+    const bubble = visible(page.getByText("Where did Dara Vann go?"));
+    await bubble.scrollIntoViewIfNeeded();
+    await expect(bubble).toBeVisible();
+    const panel = visible(page.locator("[data-panel-overlay]", { has: page.getByText("Where did Dara Vann go?") }));
+    const p = (await panel.boundingBox())!;
+    const b = (await bubble.boundingBox())!;
+    expect(b.x, `${width}px left`).toBeGreaterThanOrEqual(p.x);
+    expect(b.x + b.width, `${width}px right`).toBeLessThanOrEqual(p.x + p.width + 1);
+    expect(b.y, `${width}px top`).toBeGreaterThanOrEqual(p.y);
+    expect(b.y + b.height, `${width}px bottom`).toBeLessThanOrEqual(p.y + p.height + 1);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      `${width}px`,
+    ).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   expect(
     (await page.request.post(`/api/v1/creator/series/${id}/unpublish`, { headers: await apiHeaders() })).status(),
   ).toBe(200);

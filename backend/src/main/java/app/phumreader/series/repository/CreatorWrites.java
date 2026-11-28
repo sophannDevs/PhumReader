@@ -481,6 +481,32 @@ public class CreatorWrites {
         }
     }
 
+    /** The episode's overlay as JSON (V21-09); empty when it has none. */
+    public Optional<String> overlay(UUID episodeId) {
+        return jdbc.sql("select data::text from episode_overlays where episode_id = :id")
+                .param("id", episodeId)
+                .query(String.class)
+                .optional();
+    }
+
+    /** Saves the overlay JSON, or deletes it when {@code json} is null. */
+    public void replaceOverlay(UUID episodeId, @Nullable String json) {
+        if (json == null) {
+            jdbc.sql("delete from episode_overlays where episode_id = :id")
+                    .param("id", episodeId)
+                    .update();
+            return;
+        }
+        jdbc.sql(
+                        """
+                        insert into episode_overlays (episode_id, data) values (:e, cast(:d as jsonb))
+                        on conflict (episode_id) do update set data = excluded.data, updated_at = now()
+                        """)
+                .param("e", episodeId)
+                .param("d", json)
+                .update();
+    }
+
     // ---------- scheduled publishing ----------
 
     /**

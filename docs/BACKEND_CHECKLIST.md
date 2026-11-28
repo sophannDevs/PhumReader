@@ -38,7 +38,7 @@ Sources of truth: the plan doc, `CLAUDE.md`, `docs/BACKEND.md` (decisions and lo
 - Money: balances change only through the ledger, in one transaction with a wallet row lock; every payment and
   unlock call is idempotent. Never build card number fields: cards use the PayWay hosted page.
 
-Progress: 35 / 51 plan tasks · 7 / 7 V2.1 API additions · Stage 1 done · Phase 5 complete · Milestone M5 complete (M1, M3, M4, M6, M7 pending formal verification)
+Progress: 35 / 51 plan tasks · 9 / 9 V2.1 API additions · Stage 1 done · Phase 5 complete · Milestone M5 complete (M1, M3, M4, M6, M7 pending formal verification)
 
 ---
 
@@ -1243,6 +1243,20 @@ as the plan tasks (tests, `./gradlew check`, OpenAPI + `npm run api:gen`); commi
     Verified 2026-11-14: `npm run test:e2e:real` 23 of 23 green against a restarted backend with V17 (run with
     `PAYMENTS_SIMULATOR=true PAYWAY_HOSTED_CHECKOUT=false`, test 4 needs the simulator); test 5 passed. Ticked.
 
+
+- [x] **V21-09 Import webtoon HTML episode: overlay**
+  - Build: a comic episode keeps the text layer of a km_tool webtoon import (speech bubbles, scene text, SFX) so the
+    reader can draw it over the panels (frontend: T47).
+  - Depends on: V21-02
+  - Done when: an episode saved with an overlay returns it from `GET /creator/series/{id}/episodes/{n}` and from
+    `GET /series/{slug}/episodes/{n}`; a save without it deletes it.
+  - Design: **Migration V18** (`V18__episode_overlays.sql`): table `episode_overlays`, one JSON row per episode.
+    `overlay` is optional on `POST` and `PUT /creator/series/{id}/episodes` and is returned by `EpisodeEdit` and
+    `EpisodeContent`. Every save replaces it, so a `PUT` without `overlay` deletes it. Reading never sends it for a
+    locked episode. Errors (422): `overlay_not_for_novels`, `overlay_mismatch` (not one entry per image),
+    `overlay_too_large` (over 512 KB). The records live in `app.phumreader.series.domain.overlay` (not in
+    `episode`, to avoid a series <-> episode dependency). Checked by `CreatorContentApiTest`; `openapi.json` and
+    `schema.d.ts` regenerated.
 ---
 
 ## Phase 6: Functional testing, accessibility and performance

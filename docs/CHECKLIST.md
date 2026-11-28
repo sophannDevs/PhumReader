@@ -165,6 +165,9 @@ docs/BACKEND_CHECKLIST.md, "V2.1 API additions" (V21-01 … V21-07).
   `phumreader:rl:signup:*` keys in Redis.
 - [x] T46 No coin balance for logged-out visitors: header chip, series Fast Pass card and Coins page (owner decision
   2026-11-11; the design shows them). V2-66
+- [x] T47 Import webtoon HTML episode: on Upload episode, import a km_tool webtoon `index.html` plus the panel PNGs;
+  speech bubbles, scene text and SFX are drawn over the panels in the reader; real mode saves them through V21-09.
+  V2-98 to V2-109
 - [x] F-novel-comments Comments at the end of a novel chapter (2026-11-13). V2-39, V2-93
 - [x] F-quality Frontend quality pass (2026-11-13), no change in behaviour: dead code removed (`reader-discover.tsx`,
   `SkeletonText`, `SkeletonForm`, three store hooks, four selectors, `formatDateTime`, `stripMarks`, the `queryKeys`
@@ -798,3 +801,31 @@ docs/BACKEND_CHECKLIST.md, "V2.1 API additions" (V21-01 … V21-07).
   about a second (`welcome-flow.tsx` `finish()` saves in the background); flow 2 and `real.spec.ts` test 4 stop
   working on 2026-11-26 because every coin-locked seed episode of glass-compass is Fast Pass with a fixed free date
   (seed dates should become relative to today).
+- V2-98 (T47) **Overlay `gapAfter`**: the space after a panel is in px at an 800 px wide strip (it scales with the
+  strip). It applies in scroll mode only; page mode ignores it.
+- V2-99 (T47) **Overlay look and fonts**: shape sizing and the CSS follow the km_tool viewer. The bubble colours are
+  content styling outside the design tokens (the owner approved this). The fonts Koulen, Battambang and Fasthand
+  come through `next/font/google` (approved) and are loaded only by the overlay module
+  (`src/components/pr/panel-overlay.tsx`), with Kantumruy as the fallback.
+- V2-100 (T47) **Overlay for screen readers**: the reading order is bubbles, then env text, then SFX. `lang="km"` is
+  set when the text has Khmer characters. Character names get no-break spaces in all text.
+- V2-101 (T47) **What the import reads from `META`**: `META.title` fills the title only when the title is empty.
+  `footer`, `editable` and `episodeTag` are ignored.
+- V2-102 (T47) **Import checks**: a missing panel file blocks the import; extra files are ignored. A bubble with an
+  unknown shape becomes a plain bubble. Only the shapes an episode uses are stored. Shape ids are strings.
+- V2-103 (T47) **Import defaults**: a missing env or SFX size becomes 5 (like the viewer); a missing bubble type
+  becomes dialogue; `x` and `y` default to 50, `w` to 100, `rot` to 0 and `gapAfter` to 0. A value out of range makes
+  the import fail as invalid.
+- V2-104 (T47) **Thought and narration bubbles**: thought bubbles get dots only (no tail); narration has no tail.
+- V2-105 (T47, V21-09) **Import limits**: HTML 3 MB, 100 panels, images 200 MB in total, overlay 512 KB. Bubble, env
+  and SFX text at most 400 characters; shape `w` and `h` at most 10000. `bubbleSize` is required in the API; the
+  frontend sends 3.4 when the file has none.
+- V2-106 (T47) **Demo mode**: the overlay is not saved. It shows in the upload phone preview and in the "Preview full
+  episode" sheet only (the owner's decision).
+- V2-107 (T47, V21-09) **Saving replaces the overlay**: a `PUT` without `overlay` deletes it. Manage series'
+  `saveEpisode` sends again the overlay it fetched, so a rename does not lose it.
+- V2-108 (T47) **Khmer text of the import dialog**: the km translations of the `episodeForm.import*` keys are a draft
+  for the T44 native review.
+- V2-109 (T47) **First CSS module**: `next.config.ts`: the Turbopack `*.css` rule now excludes `.module.css`
+  (`panel-overlay.module.css` is the first CSS module). Known gap, not fixed: `clear` and `remove` in
+  `use-panel-uploads` do not revoke blob previews; only `importPanels` and unmount do.

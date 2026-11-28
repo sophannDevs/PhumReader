@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { CreatorNav } from "@/components/layout/creator-nav"
 import { CreatorGate } from "@/components/pr/creator-gate"
+import { PanelWithOverlay } from "@/components/pr/panel-overlay"
 import { OptionCard } from "@/components/pr/patterns"
 import { NativeSelect } from "@/components/pr/settings-ui"
 import {
@@ -34,15 +35,18 @@ import {
   useHourLabel,
 } from "@/components/pr/studio-kit"
 import { StateBox } from "@/components/pr/v2-primitives"
+import { WebtoonImportDialog, type ImportedEpisode } from "@/components/pr/webtoon-import-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import type { Weekday } from "@/data"
 import { Link, useRouter } from "@/i18n/navigation"
 import { DEMO_MODE } from "@/lib/api/config"
 import * as api from "@/lib/api/creator"
+import { errorCode, fieldErrors } from "@/lib/api/errors"
 import { creatorKeys, useEpisodeEdit, useMyEpisodes, useMySeries, useSeriesEdit } from "@/lib/creator"
 import {
   DEFAULT_HOUR,
@@ -65,6 +69,7 @@ import { useDemoFlag } from "@/lib/queries"
 import { useAppStore } from "@/lib/store"
 import { MAX_PANELS, canRetry, demoPanelUpload, usePanelUploads, type PanelItem } from "@/lib/use-panel-uploads"
 import { cn } from "@/lib/utils"
+import { buildEpisodeOverlay, hasContent, STRIP_WIDTH, type OverlayMeta } from "@/lib/webtoon-overlay"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 
 /**
@@ -104,6 +109,8 @@ type EditData = {
   freeAfterDays: number | null
   comments: boolean
   note: string
+  /** T47: what the panels' text layers share (names, base size, shapes); null without a layer */
+  overlay: OverlayMeta | null
 }
 type Done = { n: number; mode: "now" | "scheduled" | "saved"; at: number | null }
 
@@ -268,6 +275,7 @@ function EditLoader({ series, n }: { series: UploadSeries; n: number }) {
           freeAfterDays: null,
           comments: true,
           note: "",
+          overlay: null,
         }
       : null
   } else if (real.data) {
@@ -287,6 +295,8 @@ function EditLoader({ series, n }: { series: UploadSeries; n: number }) {
         uploadId: p.uploadId,
         width: p.width,
         height: p.height,
+        // T47: the saved text layer goes back onto the panels by position.
+        ...(e.overlay?.panels[i] ? { overlay: e.overlay.panels[i] } : {}),
       })),
       text: blocksToText(e.blocks),
       fastPass: !!e.priceCoins,
@@ -294,6 +304,7 @@ function EditLoader({ series, n }: { series: UploadSeries; n: number }) {
       freeAfterDays: e.freeAfterDays ?? null,
       comments: e.commentsEnabled,
       note: e.creatorNote ?? "",
+      overlay: e.overlay ? { names: e.overlay.names, bubbleSize: e.overlay.bubbleSize, shapes: e.overlay.shapes } : null,
     }
   } else if (real.isError) {
     data = null
@@ -371,6 +382,11 @@ function UploadForm({
   const [savedNumber, setSavedNumber] = useState<number | null>(edit?.n ?? null)
   const [dropping, setDropping] = useState(false)
   const [announce, setAnnounce] = useState("")
+  // T47: the webtoon HTML import. The panels carry their own text layer; this is what they share. Demo mode keeps it
+  // on this page only (previews), it is never stored.
+  const [overlayMeta, setOverlayMeta] = useState<OverlayMeta | null>(edit?.overlay ?? null)
+  const [importing, setImporting] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const n = edit?.n ?? savedNumber ?? (prev === null ? null : prev + 1)
@@ -406,6 +422,7 @@ function UploadForm({
     const isNew = !edit && !savedNumber
     // A new episode left at the series' Fast Pass takes it from the series (the API works out the same free date).
     const fromSeries = isNew && defaults.known && fastPass === defaults.fastPass.on
+    const sent = items.filter((i) => i.uploadId)
     return {
       title: title.trim(),
       number: isNew ? null : undefined,
@@ -416,8 +433,10 @@ function UploadForm({
       fastPass: fromSeries || !fastPass ? undefined : { priceCoins: edit?.priceCoins ?? FAST_PASS_COINS, freeAfterDays: freeDays },
       useSeriesFastPass: fromSeries ? true : null,
       publish,
-      imageUploadIds: comic ? items.flatMap((i) => (i.uploadId ? [i.uploadId] : [])) : null,
+      imageUploadIds: comic ? sent.map((i) => i.uploadId as string) : null,
       blocks: comic ? null : textToBlocks(text),
+      // One text layer per image sent, or null (which also removes a saved one).
+      overlay: comic ? buildEpisodeOverlay(overlayMeta, sent.map((i) => i.overlay)) : null,
     }
   }
   async function send(publish: api.EpisodeInput["publish"]) {
@@ -445,7 +464,7 @@ function UploadForm({
       setSavedNow(true)
       toast.success(t("draftSaved"))
     } catch (error) {
-      fail(error)
+      failSave(error)
     } finally {
       setBusy(null)
     }
@@ -473,10 +492,35 @@ function UploadForm({
       }
       window.scrollTo({ top: 0 })
     } catch (error) {
-      fail(error)
+      failSave(error)
     } finally {
       setBusy(null)
     }
+  }
+
+  /** A save that failed: the text layer's own errors (T47) get their own message; the rest the usual toast. */
+  function failSave(error: unknown) {
+    const code = errorCode(error)
+    const overlayField = fieldErrors(error).overlay
+    const key =
+      code === "overlay_not_for_novels" || overlayField === "overlay_not_for_novels"
+        ? "errOverlayNovel"
+        : code === "overlay_mismatch" || overlayField === "overlay_mismatch"
+          ? "errOverlayMismatch"
+          : code === "overlay_too_large" || overlayField === "overlay_too_large"
+            ? "errOverlayTooLarge"
+            : Object.keys(fieldErrors(error)).some((f) => f === "overlay" || f.startsWith("overlay."))
+              ? "errOverlayInvalid"
+              : null
+    if (key) toast.error(t(key))
+    else fail(error)
+  }
+
+  function importEpisode(episode: ImportedEpisode) {
+    uploads.importPanels(episode.files, episode.overlays)
+    setOverlayMeta(episode.meta)
+    if (!title.trim() && episode.title) setTitle(episode.title.slice(0, TITLE_MAX))
+    toast.success(t("importDone", { count: episode.files.length }))
   }
 
   function another() {
@@ -487,6 +531,7 @@ function UploadForm({
     setTried(false)
     setSavedNow(false)
     setSavedNumber(null)
+    setOverlayMeta(null)
     setDone(null)
     window.scrollTo({ top: 0 })
   }
@@ -525,6 +570,8 @@ function UploadForm({
   const nLabel = n === null ? "…" : String(n)
   const shownAs = t("shownAs", { unit, n: nLabel, title: title.trim() || t("titleWord") })
   const primaryLabel = live ? t("saveChanges") : when === "now" ? t("publishNow", { unit }) : t("scheduleFor", { date: dayDate(date) })
+  const previewable = comic ? items.filter((i) => i.status !== "error") : []
+  const withText = !!overlayMeta && previewable.some((i) => hasContent(i.overlay))
 
   return (
     <div className="container flex flex-col gap-5 pt-6 pb-16">
@@ -646,6 +693,17 @@ function UploadForm({
                       <span className="text-[13px] leading-[18px] font-semibold">{items.length ? t("addMoreImages") : t("chooseImages")}</span>
                       <span className="text-xs leading-4 text-muted-foreground">{t("imageRules", { max: MAX_PANELS })}</span>
                     </button></AnimateIcon>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => setImporting(true)}>
+                        {t("importHtml")}
+                      </Button>
+                      {previewable.length ? (
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setPreviewOpen(true)}>
+                          {t("previewEpisode")}
+                        </Button>
+                      ) : null}
+                    </div>
+                    <WebtoonImportDialog open={importing} onOpenChange={setImporting} existing={items.length} onImport={importEpisode} />
                     {uploads.tooMany ? (
                       <FieldHint error>
                         <span role="alert">{t("tooManyImages", { max: MAX_PANELS })}</span>
@@ -807,14 +865,25 @@ function UploadForm({
                 </div>
                 <div className="flex h-[300px] flex-col overflow-hidden bg-[#fafafa]">
                   {comic ? (
-                    items.filter((i) => i.status !== "error").length ? (
-                      items
-                        .filter((i) => i.status !== "error")
-                        .slice(0, 3)
-                        .map((i) => (
+                    previewable.length ? (
+                      withText ? (
+                        // T47: with a text layer the panels show whole, as readers see them.
+                        previewable.slice(0, 3).map((i) => (
+                          <PanelWithOverlay
+                            key={i.key}
+                            panel={{ src: i.preview, alt: "", width: i.width, height: i.height }}
+                            overlay={i.overlay}
+                            meta={overlayMeta}
+                            sizes="220px"
+                            className="shrink-0"
+                          />
+                        ))
+                      ) : (
+                        previewable.slice(0, 3).map((i) => (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img key={i.key} src={i.preview} alt="" className="h-[150px] w-full shrink-0 object-cover" />
                         ))
+                      )
                     ) : (
                       <span className="px-3 py-10 text-center text-xs leading-4 text-[#71717a]">{t("previewImages")}</span>
                     )
@@ -827,6 +896,31 @@ function UploadForm({
           </aside>
         </Effect>
       </div>
+
+      {comic ? (
+        <Sheet open={previewOpen} onOpenChange={setPreviewOpen}>
+          <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 sm:max-w-[440px]">
+            <SheetHeader className="border-b pr-12">
+              <SheetTitle className="type-h4">{t("previewEpisode")}</SheetTitle>
+              <SheetDescription>
+                {t("unitN", { unit, n: nLabel })} · {title.trim() || t("untitled")}
+              </SheetDescription>
+            </SheetHeader>
+            <div className="flex flex-col bg-white [container-type:inline-size]" aria-label={t("previewEpisodeDesc")} role="region">
+              {previewable.map((i, k) => (
+                <PanelWithOverlay
+                  key={i.key}
+                  panel={{ src: i.preview, alt: t("panelName", { n: k + 1 }), width: i.width, height: i.height }}
+                  overlay={i.overlay}
+                  meta={overlayMeta}
+                  sizes="440px"
+                  style={i.overlay?.gapAfter ? { marginBottom: `calc(${i.overlay.gapAfter} / ${STRIP_WIDTH} * 100cqw)` } : undefined}
+                />
+              ))}
+            </div>
+          </SheetContent>
+        </Sheet>
+      ) : null}
     </div>
   )
 }
@@ -868,9 +962,9 @@ function ImageRow({
       ? item.status === "queued"
         ? t("imgWaiting")
         : t("imgUploading", { percent: item.progress })
-      : item.width && item.height
-        ? [t("imgPixels", { w: item.width, h: item.height }), size].filter(Boolean).join(" · ")
-        : size
+      : [item.width && item.height ? t("imgPixels", { w: item.width, h: item.height }) : "", size, hasContent(item.overlay) ? t("imgTextLayer") : ""]
+          .filter(Boolean)
+          .join(" · ")
   return (
     <li className={cn("flex items-center gap-3 bg-background py-2 pr-2 pl-3 not-first:border-t max-md:gap-2.5 max-md:pl-2", err && "bg-destructive-soft")}>
       <span className="w-5 shrink-0 text-right text-xs font-semibold text-muted-foreground tabular-nums">{index + 1}</span>

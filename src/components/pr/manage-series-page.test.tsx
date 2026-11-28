@@ -412,3 +412,43 @@ describe("ManageSeriesPage: hide / show one episode and delete the series (real 
     expect(router.push).not.toHaveBeenCalled()
   })
 })
+
+describe("ManageSeriesPage: editing an episode keeps its text layer (T47, real API)", () => {
+  it("renaming a comic episode sends the saved overlay back with the PUT", async () => {
+    signIn()
+    const overlay = {
+      version: 1,
+      names: ["Dara"],
+      bubbleSize: 3.4,
+      shapes: [],
+      panels: [{ gapAfter: 0, bubbles: [{ type: "dialogue", text: "Hi Dara", x: 50, y: 40, w: 40 }], env: [], sfx: [] }],
+    }
+    const puts: Record<string, unknown>[] = []
+    serveLive(live({ status: "ongoing", breakMessage: null }), [episode(1)])
+    server.use(
+      http.get(`${API}/creator/series/s1/episodes/1`, () =>
+        HttpResponse.json({
+          ...episode(1),
+          blocks: [],
+          wordCount: 0,
+          creatorNote: null,
+          panels: [{ uploadId: "11111111-1111-1111-1111-111111111111", url: "/p1.png", width: 800, height: 1200 }],
+          overlay,
+        })
+      ),
+      http.put(`${API}/creator/series/s1/episodes/1`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>
+        puts.push(body)
+        return HttpResponse.json({ ...episode(1), title: body.title, blocks: [], wordCount: 0, panels: [], overlay })
+      })
+    )
+    const { user } = renderUi(<ManageSeriesPage id="s1" />)
+    await user.click(await screen.findByRole("button", { name: /^Edit Episode 1/ }))
+    const title = within(screen.getByRole("dialog")).getByLabelText("Title")
+    await user.clear(title)
+    await user.type(title, "Night one")
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0]).toMatchObject({ title: "Night one", imageUploadIds: ["11111111-1111-1111-1111-111111111111"], overlay })
+  })
+})

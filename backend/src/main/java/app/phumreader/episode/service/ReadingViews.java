@@ -1,5 +1,6 @@
 package app.phumreader.episode.service;
 
+import app.phumreader.series.domain.overlay.EpisodeOverlay;
 import app.phumreader.series.service.CatalogViews.EpisodeSummary;
 import app.phumreader.series.service.CatalogViews.SeriesCard;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -18,6 +19,8 @@ public final class ReadingViews {
      * @param previous the released episode before this one, if any
      * @param next the released episode after this one, if any (it may need an unlock)
      * @param panels comic images in reading order (empty for a web novel)
+     * @param overlay comics: bubbles, scene text and sound effects over the panels, one entry per
+     *     panel (V21-09); null when the episode has none
      * @param blocks chapter text (empty for a comic)
      * @param wordCount words in the chapter (0 for a comic)
      * @param comments visible comments on this episode
@@ -31,6 +34,7 @@ public final class ReadingViews {
             @Nullable EpisodeSummary previous,
             @Nullable EpisodeSummary next,
             List<Panel> panels,
+            @Nullable EpisodeOverlay overlay,
             List<NovelBlock> blocks,
             @Nullable String creatorNote,
             int wordCount,

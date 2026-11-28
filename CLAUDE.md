@@ -17,7 +17,8 @@ A separate Spring Boot API lives in `backend/` (Phase 2, see "Scope rules").
 - next-intl with locales `en` and `km`. `src/messages/km.json` is built from `design/i18n/km-dictionary.json`
   (draft; native review needed before launch).
 - react-hook-form + zod, TanStack Query (demo API or real API), zustand + persist, sonner.
-- Fonts via next/font: Inter, Kantumruy Pro (Khmer), Noto Serif (novel reader option).
+- Fonts via next/font: Inter, Kantumruy Pro (Khmer), Noto Serif (novel reader option); Battambang, Koulen and
+  Fasthand (Khmer subset, the webtoon text layer of T47, loaded only where a layer is drawn).
 - Package manager: **npm** only (no pnpm or yarn). Node 22 LTS or newer. The dev machine runs Windows.
 - No new npm or Gradle libraries without asking (office PC: no downloads). shadcn components that are missing are
   written by hand on top of the installed `radix-ui` package instead of `npx shadcn add`.

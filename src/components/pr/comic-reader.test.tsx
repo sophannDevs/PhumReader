@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { ComicReader } from "@/components/pr/comic-reader"
+import { useAppStore } from "@/lib/store"
 import { router } from "@/test/navigation"
 import { renderUi, screen } from "@/test/render"
 import { API, apiError, http, HttpResponse, server } from "@/test/server"
@@ -222,5 +223,51 @@ describe("ComicReader: reading", () => {
     const { user } = await open(2)
     await user.click(screen.getByRole("button", { name: "Unlock next 3" }))
     expect(await screen.findByRole("dialog", { name: "Unlock episode 3" })).toBeInTheDocument()
+  })
+})
+
+describe("ComicReader: the webtoon text layer (T47)", () => {
+  const overlay = {
+    version: 1,
+    names: [],
+    bubbleSize: 3.4,
+    shapes: [],
+    panels: [
+      { gapAfter: 40, bubbles: [{ type: "dialogue", text: "Wait for me!", x: 50, y: 30, w: 40, tail: "down" }], env: [], sfx: [] },
+      { gapAfter: 0, bubbles: [], env: [], sfx: [{ text: "ប៉ុង!", x: 50, y: 50, size: 6, rot: 0 }] },
+    ],
+  }
+  const twoPanels = [
+    { src: "/panels/a.svg", alt: "Page one", width: 800, height: 1200 },
+    { src: "/panels/b.svg", alt: "Page two", width: 800, height: 1200 },
+  ]
+
+  it("the strip draws each panel's text over it and keeps the gap after a panel", async () => {
+    server.use(episodes(summary(1), summary(2), summary(3)), episodeAt(2, { ...content(2, twoPanels), overlay }))
+    renderUi(<ComicReader slug={SLUG} n={2} />)
+    const bubble = await screen.findByText("Wait for me!")
+    expect(screen.getByText("ប៉ុង!")).toHaveAttribute("lang", "km")
+    const first = bubble.closest("[data-panel-overlay]") as HTMLElement
+    expect(first).toContainElement(screen.getByRole("img", { name: "Page one" }))
+    expect(first.style.marginBottom).toBe("calc(5cqw)")
+  })
+
+  it("page by page shows the text of the page on screen, without the strip's gaps", async () => {
+    useAppStore.getState().setSettings({ mode: "page" })
+    server.use(episodes(summary(1), summary(2), summary(3)), episodeAt(2, { ...content(2, twoPanels), overlay }))
+    const { user } = renderUi(<ComicReader slug={SLUG} n={2} />)
+    const bubble = await screen.findByText("Wait for me!")
+    expect((bubble.closest("[data-panel-overlay]") as HTMLElement).style.marginBottom).toBe("")
+    expect(screen.queryByText("ប៉ុង!")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Next page" }))
+    expect(await screen.findByText("ប៉ុង!")).toBeInTheDocument()
+    expect(screen.queryByText("Wait for me!")).not.toBeInTheDocument()
+  })
+
+  it("an episode without a layer shows the panels alone", async () => {
+    server.use(episodes(summary(1), summary(2), summary(3)), episodeAt(2, { ...content(2), overlay: null }))
+    const { container } = renderUi(<ComicReader slug={SLUG} n={2} />)
+    expect(await screen.findByRole("img", { name: "Page one" })).toBeInTheDocument()
+    expect(container.querySelector("[data-panel-overlay]")).toBeNull()
   })
 })

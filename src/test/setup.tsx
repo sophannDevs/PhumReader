@@ -52,6 +52,12 @@ vi.mock("@/i18n/navigation", async () => {
   }
 })
 
+// ---- fonts: next/font only works inside the Next.js build; tests get plain class names
+vi.mock("next/font/google", () => {
+  const font = (name: string) => (options: { variable?: string } = {}) => ({ className: `font-${name}`, variable: options.variable ? `var-${name}` : "", style: { fontFamily: name } })
+  return { Battambang: font("battambang"), Fasthand: font("fasthand"), Koulen: font("koulen"), Inter: font("inter"), Kantumruy_Pro: font("kantumruy"), Noto_Serif: font("noto-serif") }
+})
+
 // ---- toasts: the tests read what was shown
 vi.mock("sonner", () => {
   const toast = Object.assign(vi.fn(), {

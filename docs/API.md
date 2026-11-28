@@ -1176,12 +1176,15 @@ A novel chapter sends `blocks` instead of `imageUploadIds`:
 | `creatorNote` | up to 1000 characters |
 | `fastPass` | `null` (or left out) = free. Otherwise `priceCoins` 3–10 (default 5) and `freeAfterDays` 1–90 (default 7); `{}` = 5 coins, 7 days |
 | `useSeriesFastPass` | `true`: take the series' Fast Pass switch instead of `fastPass` (which must then be `null`, else `400 not_with_series_fast_pass`, field `fastPass`). Series on: 5 coins, free after ceil(`ahead` × 7 ÷ max(1, number of update days)) days (weekly, 3 ahead: 21). Series off: free. New episodes only (`PUT` answers `400 new_episodes_only`, field `useSeriesFastPass`). `null` / `false`: `fastPass` decides, as before |
+| `overlay` | comics only (V21-09), optional: [EpisodeOverlay](#episodeoverlay) from a webtoon HTML import, one `panels` entry per image, up to 512 KB. On `PUT` it is replaced: left out or `null` deletes it |
 | `publish.mode` | `draft`, `now` or `scheduled` (then `publish.at` is a future instant) |
 
 **201** → [EpisodeEdit](#episodeedit).
 **Errors:** `400 number_taken` · `400 not_for_comics` (blocks on a comic) · `400 not_for_novels` (images on a
 novel) · `400 too_many_images` · `400 episode_too_large` · `400 schedule_in_past` (field `publish.at`) ·
-`400 not_with_series_fast_pass` · `400 upload_invalid` / `upload_not_ready` · `403 not_your_series`.
+`400 not_with_series_fast_pass` · `400 upload_invalid` / `upload_not_ready` · `403 not_your_series` ·
+`422 overlay_not_for_novels` · `422 overlay_mismatch` (`overlay.panels` is not one entry per image) ·
+`422 overlay_too_large` (over 512 KB).
 
 #### `GET /api/v1/creator/series/{id}/episodes/{number}`
 
@@ -1831,6 +1834,7 @@ interface EpisodeContent {
   creatorNote?: string | null;
   episode: EpisodeSummary;
   next?: EpisodeSummary;
+  overlay?: EpisodeOverlay | null;           // comics; never sent for a locked episode
   panels: Panel[];
   previous?: EpisodeSummary;
   series: SeriesCard;
@@ -1851,6 +1855,7 @@ interface EpisodeEdit {
   freeAt?: string | null;                    // ISO 8601 instant
   hiddenAt?: string | null;                  // ISO 8601 instant; set while the creator hides it
   number: number;
+  overlay?: EpisodeOverlay | null;           // comics: the text layer of a webtoon HTML import
   panels: PanelView[];
   priceCoins?: number | null;
   publishedAt?: string | null;               // ISO 8601 instant
@@ -1871,6 +1876,7 @@ interface EpisodeInput {
   fastPass?: FastPass;
   imageUploadIds?: string[] | null;          // max 100 items
   number?: number | null;                    // min 1
+  overlay?: EpisodeOverlay | null;           // comics only, max 512 KB; PUT without it deletes the overlay
   publish: Publish;
   thumbnailUploadId?: string | null;         // uuid
   title: string;                             // max 120 chars
@@ -1884,6 +1890,56 @@ interface EpisodeInput {
 interface EpisodeLikeState {
   liked: boolean;
   likes: number;
+}
+```
+
+### EpisodeOverlay
+
+```ts
+interface EpisodeOverlay {
+  bubbleSize: number;                        // 1-10; default font size of bubbles (% of panel width)
+  names: string[];                           // max 50 items of up to 60 chars; get no-break spaces
+  panels: PanelOverlay[];                    // max 100: one per image, in reading order
+  shapes: BubbleShape[];                     // max 60: only the shapes the episode uses
+  version: 1;
+}
+
+interface PanelOverlay {
+  bubbles: Bubble[];                         // max 40
+  env: EnvText[];                            // max 20; scene text
+  gapAfter: number;                          // 0-400, px at an 800 px strip; scroll mode only
+  sfx: Sfx[];                                // max 20
+}
+
+interface Bubble {
+  shape?: string | null;                     // id of a shape; null: plain round bubble
+  size?: number | null;                      // 0.5-20; null: bubbleSize
+  tail?: "up" | "down" | null;
+  tailX?: number | null;                     // 0-100
+  text: string;                              // max 400 chars
+  type: "dialogue" | "thought" | "shout" | "memory" | "narration";
+  w: number;                                 // 1-100
+  x: number;                                 // 0-100, centre
+  y: number;                                 // 0-100, centre
+}
+
+interface EnvText {                          // Sfx has the same fields without style
+  rot: number;                               // -180 to 180
+  size: number;                              // 0.5-20
+  style: "hand" | "sign" | "screen";
+  text: string;                              // max 400 chars
+  w?: number | null;                         // 1-100
+  x: number;
+  y: number;
+}
+
+interface BubbleShape {
+  f: string;                                 // SVG path data, max 20 000 chars
+  h: number;                                 // > 0, max 10000
+  i: string;                                 // SVG path data (inner), max 20 000 chars
+  id: string;                                // 1-40 chars
+  p: [number, number, number, number];       // 4 numbers, 0-100
+  w: number;                                 // > 0, max 10000
 }
 ```
 

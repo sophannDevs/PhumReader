@@ -45,6 +45,14 @@ public class ReadingQueries {
                 .optional();
     }
 
+    /** The comic episode's text overlay as JSON (V21-09); empty when it has none. */
+    public Optional<String> overlay(UUID episodeId) {
+        return jdbc.sql("select data::text from episode_overlays where episode_id = :id")
+                .param("id", episodeId)
+                .query(String.class)
+                .optional();
+    }
+
     public boolean hasUnlock(UUID userId, UUID episodeId) {
         return exists("unlocks", userId, episodeId);
     }

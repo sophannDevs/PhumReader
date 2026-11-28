@@ -1,0 +1,152 @@
+/*
+ * T47: the webtoon text layer, drawn the way the km_tool viewer draws it. These colours are the comic's own content
+ * styling (white bubbles with black ink, the blue memory glow, the dark narration box), not app chrome, so they do not
+ * use the theme tokens (owner decision 2026-11-28). Sizes are in cqw: percent of the panel's width.
+ */
+
+.panel {
+  position: relative;
+  display: block;
+  width: 100%;
+  container-type: inline-size;
+  /* A bubble may stick out a little at the sides; it never makes the page scroll sideways. */
+  overflow-x: clip;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bubble {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  width: max-content;
+  background: #fff;
+  color: #111;
+  border: 3px solid #111;
+  border-radius: 999px;
+  padding: 0.7em 1.2em;
+  text-align: center;
+  font-family: var(--font-ov-khmer), var(--font-khmer), sans-serif;
+  font-size: var(--bubble-fs, 3.4cqw);
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.tail {
+  position: absolute;
+  width: 1.1em;
+  height: 1.1em;
+  background: #fff;
+  margin-left: -0.55em;
+  border-right: 3px solid #111;
+  border-bottom: 3px solid #111;
+  bottom: -0.6em;
+  transform: rotate(45deg);
+}
+
+.tail.up {
+  bottom: auto;
+  top: -0.6em;
+  border: 0;
+  border-left: 3px solid #111;
+  border-top: 3px solid #111;
+}
+
+.dot {
+  position: absolute;
+  background: #fff;
+  border: 3px solid #111;
+  border-radius: 50%;
+}
+
+.thought {
+  border-style: dashed;
+  border-radius: 40%;
+  color: #333;
+}
+
+.shout {
+  border-width: 4px;
+  border-radius: 18%;
+  font-family: var(--font-ov-bold), var(--font-khmer), sans-serif;
+  font-size: var(--shout-fs, 4cqw);
+  transform: translate(-50%, -50%) rotate(-2deg);
+}
+
+.memory {
+  border-color: #4f78c4;
+  box-shadow: 0 0 0.6em 0.15em rgba(120, 170, 255, 0.75);
+}
+
+.memory .tail {
+  border-color: #4f78c4;
+}
+
+.narration {
+  border-radius: 4px;
+  background: rgba(20, 20, 24, 0.88);
+  color: #f4f4f6;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* A bubble drawn with one of the file's shapes: the SVG is the bubble. */
+.hasShape {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: #111;
+  padding: 0.15em 0.35em;
+}
+
+.shout.hasShape {
+  transform: translate(-50%, -50%);
+}
+
+.shape {
+  position: absolute;
+  z-index: -1;
+}
+
+.env {
+  position: absolute;
+  z-index: 4;
+  text-align: center;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.hand {
+  color: #1e3caa;
+  font-family: var(--font-ov-hand), var(--font-khmer), sans-serif;
+}
+
+.sign {
+  color: #d9f0ff;
+  font-family: var(--font-ov-bold), var(--font-khmer), sans-serif;
+  text-shadow:
+    0 0 0.25em #6fb6ff,
+    0 0 0.6em #3d8bff;
+}
+
+.screen {
+  color: #f4f4f6;
+  font-family: var(--font-ov-khmer), var(--font-khmer), sans-serif;
+  white-space: normal;
+}
+
+.sfx {
+  position: absolute;
+  z-index: 6;
+  font-family: var(--font-ov-bold), var(--font-khmer), sans-serif;
+  color: #fff;
+  line-height: 1.4;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.06em #111;
+  paint-order: stroke fill;
+  text-shadow: 0.05em 0.05em 0 #111;
+}

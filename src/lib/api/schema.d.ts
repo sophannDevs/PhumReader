@@ -1058,7 +1058,7 @@ export interface paths {
         put?: never;
         /**
          * Add an episode (comic) or chapter (novel)
-         * @description publish.mode is DRAFT, NOW or SCHEDULED (with publish.at, an instant in the future). Comics send imageUploadIds in reading order (at most 100, 200 MB), novels send blocks. fastPass null means free; otherwise 3-10 coins and free after 1-90 days (defaults 5 and 7). useSeriesFastPass true takes the series' Fast Pass instead (fastPass must be null, 400 fields.fastPass = not_with_series_fast_pass): on, 5 coins and free after ceil(ahead x 7 / max(1, update days)) days; off, free. number null takes the next free number.
+         * @description publish.mode is DRAFT, NOW or SCHEDULED (with publish.at, an instant in the future). Comics send imageUploadIds in reading order (at most 100, 200 MB), novels send blocks. fastPass null means free; otherwise 3-10 coins and free after 1-90 days (defaults 5 and 7). useSeriesFastPass true takes the series' Fast Pass instead (fastPass must be null, 400 fields.fastPass = not_with_series_fast_pass): on, 5 coins and free after ceil(ahead x 7 / max(1, update days)) days; off, free. number null takes the next free number. Comics may send overlay (V21-09): the bubbles, scene text and sound effects from a webtoon HTML import, one entry per image; 422 overlay_not_for_novels, overlay_mismatch (not one entry per image) or overlay_too_large (over 512 KB).
          */
         post: operations["createEpisode"];
         delete?: never;
@@ -1078,7 +1078,7 @@ export interface paths {
         get: operations["episode"];
         /**
          * Edit an episode
-         * @description Send the whole episode. A published episode stays published (publish.mode NOW); drafts and scheduled episodes can change mode. useSeriesFastPass true answers 400 fields.useSeriesFastPass = new_episodes_only. A hidden episode stays hidden.
+         * @description Send the whole episode. A published episode stays published (publish.mode NOW); drafts and scheduled episodes can change mode. useSeriesFastPass true answers 400 fields.useSeriesFastPass = new_episodes_only. A hidden episode stays hidden. overlay is replaced too: null or left out deletes it (same 422s as when adding).
          */
         put: operations["updateEpisode"];
         post?: never;
@@ -2406,6 +2406,32 @@ export interface components {
         BookmarkState: {
             bookmarked: boolean;
         };
+        Bubble: {
+            shape?: string | null;
+            /** Format: double */
+            size?: number | null;
+            tail?: string | null;
+            /** Format: double */
+            tailX?: number | null;
+            text: string;
+            type: string;
+            /** Format: double */
+            w: number;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
+        BubbleShape: {
+            f: string;
+            /** Format: double */
+            h: number;
+            i: string;
+            id: string;
+            p: number[];
+            /** Format: double */
+            w: number;
+        };
         ChangeEmailRequest: {
             newEmail: string;
             password: string;
@@ -2730,6 +2756,20 @@ export interface components {
         EmailRequest: {
             email: string;
         };
+        EnvText: {
+            /** Format: double */
+            rot: number;
+            /** Format: double */
+            size: number;
+            style: string;
+            text: string;
+            /** Format: double */
+            w?: number | null;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+        };
         EpisodeContent: {
             blocks: components["schemas"]["NovelBlock"][];
             /** Format: int64 */
@@ -2738,6 +2778,7 @@ export interface components {
             creatorNote?: string | null;
             episode: components["schemas"]["EpisodeSummary"];
             next?: components["schemas"]["EpisodeSummary"];
+            overlay?: components["schemas"]["EpisodeOverlay"];
             panels: components["schemas"]["Panel"][];
             previous?: components["schemas"]["EpisodeSummary"];
             series: components["schemas"]["SeriesCard"];
@@ -2759,6 +2800,7 @@ export interface components {
             hiddenAt?: string | null;
             /** Format: int32 */
             number: number;
+            overlay?: components["schemas"]["EpisodeOverlay"];
             panels: components["schemas"]["PanelView"][];
             /** Format: int32 */
             priceCoins?: number | null;
@@ -2778,6 +2820,7 @@ export interface components {
             imageUploadIds?: string[] | null;
             /** Format: int32 */
             number?: number | null;
+            overlay?: components["schemas"]["EpisodeOverlay"];
             publish: components["schemas"]["Publish"];
             /** Format: uuid */
             thumbnailUploadId?: string | null;
@@ -2788,6 +2831,15 @@ export interface components {
             liked: boolean;
             /** Format: int64 */
             likes: number;
+        };
+        EpisodeOverlay: {
+            /** Format: double */
+            bubbleSize: number;
+            names: string[];
+            panels: components["schemas"]["PanelOverlay"][];
+            shapes: components["schemas"]["BubbleShape"][];
+            /** Format: int32 */
+            version: number;
         };
         EpisodeSummary: {
             /** @enum {string} */
@@ -3061,6 +3113,13 @@ export interface components {
             src: string;
             /** Format: int32 */
             width: number;
+        };
+        PanelOverlay: {
+            bubbles: components["schemas"]["Bubble"][];
+            env: components["schemas"]["EnvText"][];
+            /** Format: double */
+            gapAfter: number;
+            sfx: components["schemas"]["Sfx"][];
         };
         PanelView: {
             /** Format: int32 */
@@ -3444,6 +3503,19 @@ export interface components {
             /** Format: int32 */
             days?: number | null;
             note?: string | null;
+        };
+        Sfx: {
+            /** Format: double */
+            rot: number;
+            /** Format: double */
+            size: number;
+            text: string;
+            /** Format: double */
+            w?: number | null;
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
         };
         SignupRequest: {
             /** Format: int32 */

@@ -42,9 +42,12 @@ const nextConfig: NextConfig = {
   partialPrefetching: false,
   turbopack: {
     rules: {
+      // Tailwind for the global stylesheets. CSS modules (*.module.css, e.g. the webtoon text layer of T47) keep
+      // Next.js' own module handling, so their class names stay local.
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
+        condition: { not: { path: /\.module\.css$/ } },
       },
     },
   },

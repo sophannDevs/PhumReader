@@ -579,6 +579,174 @@ class CreatorContentApiTest {
                 .andExpect(jsonPath("$.error.fields.blocks").value("not_for_comics"));
     }
 
+    // ================================================================ overlay (V21-09)
+
+    @Test
+    void aComicKeepsItsOverlayAndReadersGetIt() throws Exception {
+        String id = livingSeries("Bubbles", "comic");
+        String a = upload("PANEL", 800, 1000);
+        String b = upload("PANEL", 800, 1100);
+        episode(id, withOverlay(comic("One", "{\"mode\":\"now\"}", null, a, b), overlay(2)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.overlay.version").value(1))
+                .andExpect(jsonPath("$.overlay.names[0]").value("Sok Dara"))
+                .andExpect(jsonPath("$.overlay.bubbleSize").value(3.4))
+                .andExpect(jsonPath("$.overlay.shapes[0].id").value("cloud"))
+                .andExpect(jsonPath("$.overlay.shapes[0].p.length()").value(4))
+                .andExpect(jsonPath("$.overlay.panels.length()").value(2))
+                .andExpect(jsonPath("$.overlay.panels[0].bubbles.length()").value(5));
+
+        // The creator reopens it; readers get the same overlay with the panels.
+        mvc.perform(get(SERIES + "/" + id + "/episodes/1").with(me))
+                .andExpect(jsonPath("$.overlay.panels[0].gapAfter").value(40))
+                .andExpect(jsonPath("$.overlay.panels[0].bubbles[0].text").value("Hi; </script>"))
+                .andExpect(jsonPath("$.overlay.panels[0].bubbles[0].shape").value("cloud"))
+                .andExpect(jsonPath("$.overlay.panels[0].bubbles[1].tail").value("up"));
+        mvc.perform(get("/api/v1/series/bubbles/episodes/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.panels.length()").value(2))
+                .andExpect(jsonPath("$.overlay.panels.length()").value(2))
+                .andExpect(jsonPath("$.overlay.panels[0].bubbles[0].text").value("Hi; </script>"))
+                .andExpect(jsonPath("$.overlay.panels[0].bubbles[4].type").value("narration"))
+                .andExpect(jsonPath("$.overlay.panels[0].env[0].style").value("sign"))
+                .andExpect(jsonPath("$.overlay.panels[0].env[0].rot").value(-8))
+                .andExpect(jsonPath("$.overlay.panels[0].sfx[0].text").value("BANG"))
+                .andExpect(jsonPath("$.overlay.panels[0].sfx[0].w").doesNotExist())
+                .andExpect(jsonPath("$.overlay.panels[1].bubbles.length()").value(0));
+
+        // Every save replaces it: an edit without overlay deletes it.
+        mvc.perform(
+                        put(SERIES + "/" + id + "/episodes/1")
+                                .with(me)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(comic("One", "{\"mode\":\"now\"}", null, b, a)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.overlay").doesNotExist());
+        mvc.perform(get("/api/v1/series/bubbles/episodes/1"))
+                .andExpect(jsonPath("$.overlay").doesNotExist());
+        assertThat(jdbc.sql("select count(*) from episode_overlays").query(Long.class).single())
+                .isZero();
+
+        // And it can come back.
+        mvc.perform(
+                        put(SERIES + "/" + id + "/episodes/1")
+                                .with(me)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        withOverlay(
+                                                comic("One", "{\"mode\":\"now\"}", null, b, a),
+                                                overlay(2))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.overlay.panels.length()").value(2));
+        mvc.perform(get("/api/v1/series/bubbles/episodes/1"))
+                .andExpect(jsonPath("$.overlay.panels.length()").value(2));
+    }
+
+    @Test
+    void anOverlayMustFitTheEpisode() throws Exception {
+        String id = livingSeries("Misfit", "comic");
+        String a = upload("PANEL", 800, 1000);
+        // One entry per panel.
+        episode(id, withOverlay(comic("One", "{\"mode\":\"draft\"}", null, a), overlay(2)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error.code").value("overlay_mismatch"))
+                .andExpect(jsonPath("$.error.fields.overlay").value("overlay_mismatch"));
+        episode(id, withOverlay(comic("One", "{\"mode\":\"draft\"}", null), overlay(1)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error.code").value("overlay_mismatch"));
+
+        // At most 512 KB of JSON.
+        String path = "M0 0 " + "L1 1 ".repeat(3_900) + "Z";
+        String shapes =
+                java.util.stream.IntStream.range(0, 15)
+                        .mapToObj(n ->
+                                "{\"id\":\"s%d\",\"w\":100,\"h\":80,\"p\":[10,10,10,10],\"f\":\"%s\",\"i\":\"%s\"}"
+                                        .formatted(n, path, path))
+                        .collect(Collectors.joining(","));
+        String big = overlay(1).replace("\"shapes\":[", "\"shapes\":[" + shapes + ",");
+        episode(id, withOverlay(comic("One", "{\"mode\":\"draft\"}", null, a), big))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error.code").value("overlay_too_large"));
+
+        // Shape paths are path data only; positions stay inside the panel.
+        String script = overlay(1).replace("\"f\":\"M0 0 L10 0 Z\"", "\"f\":\"<script>\"");
+        episode(id, withOverlay(comic("One", "{\"mode\":\"draft\"}", null, a), script))
+                .andExpect(status().isBadRequest());
+        String outside = overlay(1).replace("\"x\":30", "\"x\":130");
+        episode(id, withOverlay(comic("One", "{\"mode\":\"draft\"}", null, a), outside))
+                .andExpect(status().isBadRequest());
+        String badType = overlay(1).replace("\"dialogue\"", "\"whisper\"");
+        episode(id, withOverlay(comic("One", "{\"mode\":\"draft\"}", null, a), badType))
+                .andExpect(status().isBadRequest());
+
+        // A novel has no panels to draw on.
+        String novel = livingSeries("Prose", "novel");
+        episode(
+                        novel,
+                        withOverlay(
+                                chapter(
+                                        "Text",
+                                        "{\"mode\":\"draft\"}",
+                                        "[{\"type\":\"paragraph\",\"text\":\"Hi\"}]"),
+                                overlay(0)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error.code").value("overlay_not_for_novels"));
+        assertThat(jdbc.sql("select count(*) from episode_overlays").query(Long.class).single())
+                .isZero();
+    }
+
+    @Test
+    void aLockedEpisodeDoesNotSendItsOverlay() throws Exception {
+        String id = livingSeries("Locked Words", "comic");
+        String a = upload("PANEL", 800, 1000);
+        episode(id, withOverlay(comic("Paid", "{\"mode\":\"now\"}", "{}", a), overlay(1)))
+                .andExpect(status().isCreated());
+        UUID reader = sessions.newReader("Reader");
+        String locked =
+                mvc.perform(get("/api/v1/series/locked-words/episodes/1").with(sessions.as(reader)))
+                        .andExpect(status().isPaymentRequired())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        assertThat(locked).doesNotContain("overlay").doesNotContain("Hi;");
+        mvc.perform(get("/api/v1/series/locked-words/episodes/1"))
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.overlay").doesNotExist());
+        // The creator reads it with the overlay.
+        mvc.perform(get("/api/v1/series/locked-words/episodes/1").with(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.overlay.panels[0].bubbles[0].text").value("Hi; </script>"));
+    }
+
+    /** An overlay with one of everything on the first panel and empty panels after it. */
+    private static String overlay(int panels) {
+        String first =
+                "{\"gapAfter\":40,\"bubbles\":["
+                        + "{\"type\":\"dialogue\",\"text\":\"Hi; </script>\",\"x\":30,\"y\":20,\"w\":40,\"shape\":\"cloud\"},"
+                        + "{\"type\":\"thought\",\"text\":\"hmm\",\"x\":50,\"y\":40,\"w\":30,\"size\":4,\"tail\":\"up\",\"tailX\":20},"
+                        + "{\"type\":\"shout\",\"text\":\"STOP\",\"x\":50,\"y\":50,\"w\":30,\"tail\":\"down\"},"
+                        + "{\"type\":\"memory\",\"text\":\"Sok Dara\",\"x\":50,\"y\":60,\"w\":30},"
+                        + "{\"type\":\"narration\",\"text\":\"\u1797\u17bc\u1798\u17b7\",\"x\":50,\"y\":90,\"w\":80}],"
+                        + "\"env\":[{\"text\":\"OPEN\",\"x\":70,\"y\":10,\"size\":3,\"rot\":-8,\"style\":\"sign\",\"w\":20}],"
+                        + "\"sfx\":[{\"text\":\"BANG\",\"x\":80,\"y\":80,\"size\":6,\"rot\":12}]}";
+        String empty = "{\"gapAfter\":0,\"bubbles\":[],\"env\":[],\"sfx\":[]}";
+        List<String> list = new java.util.ArrayList<>();
+        for (int n = 0; n < panels; n++) {
+            list.add(n == 0 ? first : empty);
+        }
+        return "{\"version\":1,\"names\":[\"Sok Dara\"],\"bubbleSize\":3.4,"
+                + "\"shapes\":[{\"id\":\"cloud\",\"w\":120,\"h\":90,\"p\":[12,10,14,10],"
+                + "\"f\":\"M0 0 L10 0 Z\",\"i\":\"M0,0 C1.5e1 -2 3 4 5 6 z\"}],"
+                + "\"panels\":["
+                + String.join(",", list)
+                + "]}";
+    }
+
+    /** Adds {@code "overlay": overlay} to an episode body. */
+    private static String withOverlay(String body, String overlay) {
+        return body.substring(0, body.length() - 1) + ",\"overlay\":" + overlay + "}";
+    }
+
     // ================================================================ who may write
 
     @Test

@@ -13,6 +13,8 @@ import type {
   Series,
   Weekday,
 } from "@/data"
+import type { Schemas } from "@/lib/api/client"
+import type { EpisodeOverlay } from "@/lib/webtoon-overlay"
 
 /**
  * Shared API & catalog view models.
@@ -81,7 +83,17 @@ export type EpisodeData = {
   viewer?: ReaderMarks
   /** Real API: false when the episode's or the series' comments switch is off (no comment box). */
   commentsEnabled?: boolean
+  /** Real API (T47): the text layer imported from a webtoon HTML file, one entry per panel; null or missing without one. */
+  overlay?: EpisodeOverlay | null
 }
+
+/** The generated OpenAPI shapes of the episode overlay (V21-09); `src/lib/webtoon-overlay.ts` is the zod copy. */
+export type ApiEpisodeOverlay = Schemas["EpisodeOverlay"]
+export type ApiPanelOverlay = Schemas["PanelOverlay"]
+export type ApiBubble = Schemas["Bubble"]
+export type ApiEnvText = Schemas["EnvText"]
+export type ApiSfx = Schemas["Sfx"]
+export type ApiBubbleShape = Schemas["BubbleShape"]
 
 export type ChapterData = {
   series: Series

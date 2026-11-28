@@ -6,6 +6,7 @@ import app.phumreader.series.domain.ReviewItem;
 import app.phumreader.series.domain.SeriesStatus;
 import app.phumreader.series.domain.SeriesType;
 import app.phumreader.series.domain.SeriesVisibility;
+import app.phumreader.series.domain.overlay.EpisodeOverlay;
 import app.phumreader.series.service.CatalogViews.SeriesCard;
 import app.phumreader.series.service.CreatorInput.SeriesFastPass;
 import java.time.Instant;
@@ -228,6 +229,8 @@ public final class CreatorViews {
      * @param freeAfterDays Fast Pass: days after release until it is free; null when free
      * @param hiddenAt when the creator hid it from readers; {@code null} while readers see it
      * @param panels comics: the panels in order
+     * @param overlay comics: the text layer over the panels (V21-09), one entry per panel; null
+     *     when there is none
      * @param blocks novels: the chapter text
      */
     public record EpisodeEdit(
@@ -243,6 +246,7 @@ public final class CreatorViews {
             boolean commentsEnabled,
             @Nullable Instant hiddenAt,
             List<PanelView> panels,
+            @Nullable EpisodeOverlay overlay,
             List<BlockView> blocks,
             int wordCount) {}
 }
