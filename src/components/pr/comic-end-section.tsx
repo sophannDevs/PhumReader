@@ -16,7 +16,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import type { Episode, Series } from "@/data"
 import { Link } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as real from "@/lib/api/me"
 import { formatCount } from "@/lib/format"
 import { useLocalize } from "@/lib/localize"
@@ -78,7 +77,7 @@ export function ComicEndSection({
     const liking = !liked
     armLike()
     void toggleLike()
-    if (liking && (DEMO_MODE || user)) toast.success(t("thanksLike"))
+    if (liking && (user)) toast.success(t("thanksLike"))
   }
 
   // "New episodes every Monday and Thursday." (V21-02: every update day); a series on a break says so instead.
@@ -132,7 +131,7 @@ export function ComicEndSection({
             onClick={() => (user ? openReport({
                     kind: "episode",
                     target: `${series.title} · ${episode.title}`,
-                    onSend: DEMO_MODE ? undefined : (reason, details) => real.reportEpisode(series.slug, episode.n, reason, details),
+                    onSend: (reason, details) => real.reportEpisode(series.slug, episode.n, reason, details),
                   }) : askToLogin())}
             className="rounded-sm text-[13px] leading-[18px] text-muted-foreground underline underline-offset-[3px] outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >

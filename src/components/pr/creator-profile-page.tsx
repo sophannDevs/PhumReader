@@ -16,7 +16,7 @@ import { useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
-import { CreatorNav, useOwnHandle } from "@/components/layout/creator-nav"
+import { CreatorNav } from "@/components/layout/creator-nav"
 import { NotFoundView } from "@/components/pr/not-found-view"
 import { useReport } from "@/components/pr/report-dialog"
 import { StateBox } from "@/components/pr/v2-primitives"
@@ -29,38 +29,28 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { derivedStats, type Weekday } from "@/data"
-import { DEMO_MODE } from "@/lib/api/config"
 import { toSeries } from "@/lib/api/catalog"
 import * as real from "@/lib/api/creators"
 import { creatorKeys, meKeys } from "@/lib/api/keys"
 import { putFollow, reportUser } from "@/lib/api/me"
 import { Link } from "@/i18n/navigation"
-import {
-  catalogSeriesBy,
-  CREATING_SINCE,
-  DEMO_CREATOR_BIO,
-  DEMO_CREATOR_NAME,
-  DEMO_CREATOR_POSTS,
-} from "@/lib/creator-profiles"
-import { withDemo } from "@/lib/demo-api"
-import { daysFromToday, formatCount, formatShortDate, formatTime, initials, localDigits, parseCount } from "@/lib/format"
+import { formatCount, formatTime, initials, localDigits } from "@/lib/format"
 import { useLocalize } from "@/lib/localize"
 import { useAccountEmail, useAskToLogin, useFailed } from "@/lib/me"
-import { useDemoFlag } from "@/lib/queries"
-import { creatorHandle, readerHref } from "@/lib/routes"
+
+import { readerHref } from "@/lib/routes"
 import { unblockUser } from "@/lib/moderation"
-import { isCreator, useAppStore, useHydrated, useUser } from "@/lib/store"
+import { useAppStore, useUser } from "@/lib/store"
 import { useCopyLink } from "@/lib/use-copy-link"
 import { cn } from "@/lib/utils"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 
 /**
  * Creator profile (spec §17, prototype Profile/): banner, avatar, verified badge, bio and stats; tabs Series / Updates /
- * About. Reader view: Follow (store `follows`), Share (copies the link), Report (account report, the shared dialog's
+ * About. Reader view: Follow (PUT / DELETE /creators/{id}/follow), Share (copies the link), Report (account report, the shared dialog's
  * report-sent step) and Block / Unblock. Owner view (`?view=owner` on your own handle): CreatorNav, a "This is your
  * public profile" note and Edit profile (name, location, bio up to 200 characters; store `profile`).
- * Profiles come from the demo series' creator names; the demo creator account also shows its studio works
- * (store `myWorks`). Demo: demo data. Real API (V21-05): GET /creators/{handle} (bio, location, followers, the published
+ * The API (V21-05): GET /creators/{handle} (bio, location, followers, the published
  * series), Follow with the creator's account, Edit profile saved with PATCH /creator/profile, and Report sent with
  * POST /users/{id}/report.
  */
@@ -92,9 +82,8 @@ const SIX_PM = Date.UTC(2026, 10, 7, 11)
 
 const countFmt = (n: number) => (n < 100_000 ? Math.round(n).toLocaleString("en-US") : formatCount(n))
 
-export function CreatorProfilePage({ handle, name: knownName, ownerView }: { handle: string; name: string | null; ownerView: boolean }) {
-  if (!DEMO_MODE) return <RealProfile handle={handle} ownerView={ownerView} />
-  return <DemoProfile handle={handle} knownName={knownName} ownerView={ownerView} />
+export function CreatorProfilePage({ handle, ownerView }: { handle: string; ownerView: boolean }) {
+  return <RealProfile handle={handle} ownerView={ownerView} />
 }
 
 /** Real API: loads the profile; an unknown handle is a 404 page. */
@@ -123,80 +112,37 @@ function RealProfile({ handle, ownerView }: { handle: string; ownerView: boolean
   return <Profile handle={handle} baseName={query.data.name} isOwner={ownerView && query.data.owner} api={query.data} />
 }
 
-function DemoProfile({ handle, knownName, ownerView }: { handle: string; knownName: string | null; ownerView: boolean }) {
-  const user = useUser()
-  const hydrated = useHydrated()
-  const ownHandle = useOwnHandle()
-  const isOwner = ownerView && hydrated && isCreator(user) && ownHandle === handle
-
-  // A handle outside the demo data only exists as the signed-in creator's own profile; the owner view waits for the
-  // stored account so the reader buttons don't flash first.
-  if (!hydrated && (ownerView || !knownName)) return <ProfileSkeleton />
-  if (!knownName && !isOwner) return <NotFoundView />
-  return <Profile handle={handle} baseName={knownName ?? user?.name ?? handle} isOwner={isOwner} />
-}
-
-function Profile({ handle, baseName, isOwner, api }: { handle: string; baseName: string; isOwner: boolean; api?: real.CreatorProfile }) {
+function Profile({ handle, baseName, isOwner, api }: { handle: string; baseName: string; isOwner: boolean; api: real.CreatorProfile }) {
   const t = useTranslations("profile")
   const ts = useTranslations("states")
   const tt = useTranslations("toasts")
   const locale = useLocale()
   const loc = useLocalize()
   const user = useUser()
-  const flag = useDemoFlag()
+
   const askToLogin = useAskToLogin()
   const { openReport, openBlock } = useReport()
-  const ownHandle = useOwnHandle()
-  const storedProfile = useAppStore((s) => s.profile)
-  const myWorks = useAppStore((s) => s.myWorks)
+
   const qc = useQueryClient()
   const email = useAccountEmail()
   const failed = useFailed()
-  const storeFollowing = useAppStore((s) => s.follows.includes(baseName))
-  const following = api ? api.following : storeFollowing
+  const following = api.following
   const [followBurst, armFollow] = useBurstOnPress(following)
   const blocked = useAppStore((s) => s.blocked.includes(baseName))
   const [editing, setEditing] = useState(false)
   const [tab, setTab] = useState("series")
   // Share copies the profile's address without its query ("Profile link copied").
   const share = useCopyLink({ url: () => `${window.location.origin}${window.location.pathname}`, successKey: "profile.linkCopied" })
-  const demoQuery = useQuery({
-    queryKey: creatorKeys.profileDemo(handle, flag),
-    queryFn: () => withDemo(() => true, { empty: () => false }),
-    enabled: !api,
-  })
-  // Real API: the profile is loaded already (RealProfile).
-  const query = api ? { isPending: false, isError: false, data: true, refetch: () => Promise.resolve() } : demoQuery
+  // The profile is loaded already (RealProfile).
+  const query = { isPending: false, isError: false, data: api, refetch: () => Promise.resolve() }
 
-  const isDemoCreator = !api && handle === creatorHandle(DEMO_CREATOR_NAME)
-  const stored = !api && storedProfile && (storedProfile.handle ? storedProfile.handle === handle : handle === ownHandle) ? storedProfile : null
-  const name = api ? api.name : stored?.name.trim() || baseName
-  const place = api ? api.location?.trim() || t("defaultPlace") : stored?.location.trim() || t("defaultPlace")
-  const catalog = api ? [] : catalogSeriesBy(baseName)
-  const apiSeries = api ? api.series.map(toSeries) : []
+  const name = api.name
+  const place = api.location?.trim() || t("defaultPlace")
+  const apiSeries = api.series.map(toSeries)
 
   const items: Item[] = query.data
     ? [
-        ...(!api && (isDemoCreator || isOwner)
-          ? myWorks
-              .filter((w) => w.status !== "draft")
-              .sort((a, b) => Number(b.status === "published") - Number(a.status === "published"))
-              .map((w) => ({
-                key: w.id,
-                title: w.title,
-                cover: w.cover,
-                genre: w.genre,
-                format: w.format,
-                live: w.status === "published",
-                summary: w.summary,
-                eps: w.eps,
-                days: [w.day],
-                subs: w.subs,
-                likes: w.likes,
-                studio: true,
-              }))
-          : []),
-        ...[...catalog, ...apiSeries].map((s) => ({
+        ...apiSeries.map((s) => ({
           key: s.id,
           title: s.title,
           cover: s.cover,
@@ -216,24 +162,19 @@ function Profile({ handle, baseName, isOwner, api }: { handle: string; baseName:
 
   const genres = [...new Set(items.map((i) => loc.genre(i.genre)))].map((g) => (locale === "en" ? g.toLowerCase() : g))
   const genreList = genres.length > 1 ? t("listAnd", { a: genres.slice(0, -1).join(", "), b: genres[genres.length - 1] }) : (genres[0] ?? "")
-  const bio = (api ? api.bio?.trim() : stored?.bio.trim()) || (isDemoCreator ? DEMO_CREATOR_BIO : genres.length ? t("bioDefault", { genres: genreList }) : t("bioEmpty"))
-  const followers = api ? api.followers : items.reduce((n, i) => n + parseCount(i.subs), 0) + (following ? 1 : 0)
+  const bio = api.bio?.trim() || (genres.length ? t("bioDefault", { genres: genreList }) : t("bioEmpty"))
+  const followers = api.followers
   const stats = [
     { k: t("statFollowers"), v: countFmt(followers) },
     { k: t("statSeries"), v: String(items.length) },
-    { k: t("statLikes"), v: api ? formatCount(api.likes) : formatCount(items.reduce((n, i) => n + parseCount(i.likes), 0)) },
+    { k: t("statLikes"), v: formatCount(api.likes) },
     { k: t("statEpisodes"), v: items.reduce((n, i) => n + i.eps, 0).toLocaleString("en-US") },
   ]
-  const year = localDigits(api ? new Date(api.since).getUTCFullYear() : Number(CREATING_SINCE.slice(0, 4)), locale)
+  const year = localDigits(new Date(api.since).getUTCFullYear(), locale)
 
   async function toggleFollow() {
     if (!user) return askToLogin()
     armFollow()
-    if (!api) {
-      useAppStore.getState().toggleFollow(baseName)
-      toast.success(tt(following ? "unfollowed" : "followed", { name }))
-      return
-    }
     const next = !api.following
     const key = creatorKeys.profile(handle, email ?? "")
     await qc.cancelQueries({ queryKey: key })
@@ -259,7 +200,7 @@ function Profile({ handle, baseName, isOwner, api }: { handle: string; baseName:
       target: t("reportTarget", { name }),
       who: baseName,
       whoId: id,
-      // Real API: POST /users/{id}/report; the dialog shows its case number (demo: kept on this device).
+      // Real API: POST /users/{id}/report; the dialog shows its case number .
       onSend: id ? (reason, details) => reportUser(id, reason, details) : undefined,
     })
   }
@@ -373,8 +314,8 @@ function Profile({ handle, baseName, isOwner, api }: { handle: string; baseName:
             <div className="container">
               <EditProfile
                 handle={handle}
-                initial={{ name, location: api ? (api.location ?? "") : place, bio: api ? (api.bio ?? "") : bio }}
-                real={api ? { email: email ?? "" } : undefined}
+                initial={{ name, location: api.location ?? "", bio: api.bio ?? "" }}
+                real={{ email: email ?? "" }}
                 onClose={() => setEditing(false)}
               />
             </div>
@@ -401,27 +342,7 @@ function Profile({ handle, baseName, isOwner, api }: { handle: string; baseName:
               </TabsContent>
 
               <TabsContent value="updates">
-                {isDemoCreator && items.length > 0 ? (
-                  <ul className="m-0 flex max-w-[720px] list-none flex-col gap-3 p-0">
-                    {DEMO_CREATOR_POSTS.map((p, pi) => {
-                      const ago = -daysFromToday(p.date)
-                      return (
-                        <Effect key={p.date} asChild fade slide={{ direction: "up", offset: 8 }} delay={Math.min(pi, 10) * 40} inView>
-                          <li className="flex flex-col gap-1.5 rounded-card border bg-card p-5 shadow-xs max-md:p-4">
-                            <span className="text-xs leading-4 text-muted-foreground">
-                              {ago <= 0 ? t("today") : ago < 7 ? t("daysAgo", { count: ago }) : formatShortDate(p.date, locale)}
-                            </span>
-                            <span className="type-h4">{p.title}</span>
-                            <p className="text-[13px] leading-[19px] text-soft-foreground">{p.body}</p>
-                            <span className="text-xs leading-4 text-muted-foreground">{t("postStats", { likes: p.likes, count: p.comments })}</span>
-                          </li>
-                        </Effect>
-                      )
-                    })}
-                  </ul>
-                ) : (
-                  <StateBox icon={MegaphoneIcon} title={t("noUpdatesTitle")} text={t("noUpdatesText", { name })} />
-                )}
+                <StateBox icon={MegaphoneIcon} title={t("noUpdatesTitle")} text={t("noUpdatesText", { name })} />
               </TabsContent>
 
               <TabsContent value="about">
@@ -511,7 +432,7 @@ const editSchema = z.object({
 })
 type EditValues = z.infer<typeof editSchema>
 
-function EditProfile({ handle, initial, onClose, real: realMode }: { handle: string; initial: EditValues; onClose: () => void; real?: { email: string } }) {
+function EditProfile({ handle, initial, onClose, real: realMode }: { handle: string; initial: EditValues; onClose: () => void; real: { email: string } }) {
   const t = useTranslations("profile")
   const qc = useQueryClient()
   const failed = useFailed()
@@ -520,18 +441,14 @@ function EditProfile({ handle, initial, onClose, real: realMode }: { handle: str
   const bioLength = (useWatch({ control: form.control, name: "bio" }) ?? "").length
 
   async function save(values: EditValues) {
-    if (realMode) {
-      try {
-        const saved = await real.updateCreatorProfile({ name: values.name.trim(), location: values.location.trim(), bio: values.bio.trim() })
-        qc.setQueryData(creatorKeys.profile(handle, realMode.email), saved)
-        // The studio name in the creator bar comes from the dashboard.
-        void qc.invalidateQueries({ queryKey: creatorKeys.all })
-      } catch (error) {
-        failed(error)
-        return
-      }
-    } else {
-      useAppStore.getState().setProfile({ name: values.name.trim(), location: values.location.trim(), bio: values.bio.trim(), handle })
+    try {
+      const saved = await real.updateCreatorProfile({ name: values.name.trim(), location: values.location.trim(), bio: values.bio.trim() })
+      qc.setQueryData(creatorKeys.profile(handle, realMode.email), saved)
+      // The studio name in the creator bar comes from the dashboard.
+      void qc.invalidateQueries({ queryKey: creatorKeys.all })
+    } catch (error) {
+      failed(error)
+      return
     }
     toast.success(t("saved"))
     onClose()

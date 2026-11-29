@@ -11,7 +11,6 @@ import { authDraft } from "@/components/auth/auth-draft"
 import { ageFrom, signupSchema, THIS_YEAR, type SignupValues } from "@/components/auth/auth-schemas"
 import {
   AuthHead,
-  AuthNote,
   authInput,
   authLink,
   FieldError,
@@ -23,10 +22,8 @@ import {
 import { NativeSelect } from "@/components/pr/settings-ui"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { demoData } from "@/data"
 import { Link } from "@/i18n/navigation"
 import type { Locale } from "@/i18n/routing"
-import { DEMO_MODE } from "@/lib/api/config"
 import { errorCode, fieldErrors, retryAfterSeconds } from "@/lib/api/errors"
 import { localDigits } from "@/lib/format"
 import { signUp, type PendingCode } from "@/lib/session"
@@ -317,15 +314,6 @@ export function SignupView({
           {t("login")}
         </button>
       </p>
-
-      {DEMO_MODE ? (
-        <AuthNote>
-          {t("demoSignup", {
-            emails: demoData.demoAccounts.map((a) => a.email).join(", "),
-            code: demoData.emailCode,
-          })}
-        </AuthNote>
-      ) : null}
     </div>
   )
 }

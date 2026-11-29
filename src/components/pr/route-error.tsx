@@ -7,13 +7,11 @@ import { RefreshCwIcon } from "@/components/animate-ui/icons/refresh-cw"
 import { useTranslations } from "@/i18n/translations"
 import { startTransition, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { recoverDemoCrash } from "@/components/pr/demo-crash"
 import { ErrorHelp, ErrorHero, ErrorStatus, StatusLink, errorActions } from "@/components/pr/error-page"
 import { Button } from "@/components/ui/button"
 import { ErrorState } from "@/components/pr/error-state"
 import { Link, useRouter } from "@/i18n/navigation"
 import { ApiError } from "@/lib/api/client"
-import { DEMO_MODE } from "@/lib/api/config"
 import { retryAfterSeconds } from "@/lib/api/errors"
 import { reportError } from "@/lib/error-report"
 import { useWaitText } from "@/lib/use-wait-text"
@@ -34,7 +32,7 @@ function referenceOf(error: Error & { digest?: string }): string {
  * 500 (spec §9, screens 09-error-500-*), the body of the error.tsx boundaries: Try again, Go to Home, My library,
  * the reference number with copy, Help center · Service status.
  * Try again shows "Trying…", then re-renders the route (router.refresh + reset). If the error comes back, the new
- * boundary says "Still not working…". In the demo the first retry fails and the second works, like the prototype.
+ * boundary says "Still not working…".
  */
 export function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const t = useTranslations("errors")
@@ -43,8 +41,7 @@ export function RouteError({ error, reset }: { error: Error & { digest?: string 
   const waitText = useWaitText()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState<"" | "still" | "ok">(() => (retried ? "still" : ""))
-  const tries = useRef(retried ? 1 : 0)
+  const [status, setStatus] = useState<"" | "still">(() => (retried ? "still" : ""))
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const reference = referenceOf(error)
 
@@ -87,27 +84,10 @@ export function RouteError({ error, reset }: { error: Error & { digest?: string 
   }
 
   function retry() {
-    if (busy || status === "ok") return
+    if (busy) return
     setBusy(true)
     setStatus("")
-    later(1200, () => {
-      tries.current += 1
-      if (!DEMO_MODE) {
-        rerender()
-        return
-      }
-      // Demo (prototype): the first retry still fails, the second one works.
-      setBusy(false)
-      if (tries.current < 2) {
-        setStatus("still")
-        return
-      }
-      setStatus("ok")
-      later(1500, () => {
-        recoverDemoCrash()
-        rerender()
-      })
-    })
+    later(1200, rerender)
   }
 
   async function copy() {
@@ -160,9 +140,9 @@ export function RouteError({ error, reset }: { error: Error & { digest?: string 
 
   return (
     <ErrorHero kind="server" title={t("server.title")} body={t("server.body")}>
-      <ErrorStatus status={status} message={status === "ok" ? t("server.ok") : t("server.still")} />
+      <ErrorStatus status={status} message={t("server.still")} />
       <div className={errorActions}>
-        <Button animateIcon variant="brand" size="lg" onClick={retry} loading={busy} disabled={status === "ok"}>
+        <Button animateIcon variant="brand" size="lg" onClick={retry} loading={busy}>
           {busy ? null : <RefreshCwIcon />}
           {busy ? t("trying") : t("retry")}
         </Button>

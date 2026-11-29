@@ -4,9 +4,8 @@ import { notFound } from "next/navigation"
 import { setRequestLocale } from "next-intl/server"
 import { getCachedTranslations } from "@/i18n/translations-server"
 import { NovelReader, NovelSkeleton } from "@/components/pr/novel-reader"
-import { episodesFor, getSeries, getSeriesBySlug } from "@/data"
+import { getSeries, getSeriesBySlug } from "@/data"
 import { redirect } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { fetchSeriesServer } from "@/lib/api/server"
 import { routing, type Locale } from "@/i18n/routing"
 
@@ -23,7 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/novel/[s
   "use cache"
   const { locale, slug, chapter } = await params
   let series = getSeriesBySlug(slug)
-  if (!series && !DEMO_MODE) {
+  if (!series) {
     const detail = await fetchSeriesServer(slug).catch(() => null)
     if (detail) series = detail.series
   }
@@ -38,8 +37,7 @@ async function NovelContent({ params }: { params: PageProps<"/[locale]/novel/[sl
 
   const series = getSeriesBySlug(slug)
   const n = Number(chapter)
-  // The demo knows its series here; with the real API the page asks the API (series made by creators are not in the demo data).
-  if (DEMO_MODE ? !series || !Number.isInteger(n) || n < 1 || n > episodesFor(slug).length : !Number.isInteger(n) || n < 1) notFound()
+  if (!Number.isInteger(n) || n < 1) notFound()
   // A comic opened under /novel goes to the comic reader.
   if (series?.type === "comic") redirect({ href: `/read/${slug}/${n}`, locale })
 
@@ -47,10 +45,9 @@ async function NovelContent({ params }: { params: PageProps<"/[locale]/novel/[sl
 }
 
 export default async function Page({ params }: PageProps<"/[locale]/novel/[slug]/[chapter]">) {
-  const { slug, chapter } = await params
-  const series = getSeriesBySlug(slug)
+  const { chapter } = await params
   const n = Number(chapter)
-  if (DEMO_MODE ? !series || !Number.isInteger(n) || n < 1 || n > episodesFor(slug).length : !Number.isInteger(n) || n < 1) notFound()
+  if (!Number.isInteger(n) || n < 1) notFound()
   return (
     <Suspense fallback={<NovelSkeleton />}>
       <NovelContent params={params} />

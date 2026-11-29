@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
-import { seed, SOKHA, visible } from "./helpers"
+import { visible } from "./helpers"
+import { newAccount, signUpViaApi } from "./real-helpers"
 
 /** Page behaviour kept from V1, on the V2.1 screens: readers, novel settings, ⌘K search. */
 test.describe("readers and search", () => {
@@ -32,7 +33,7 @@ test.describe("readers and search", () => {
   })
 
   test("Novel chapter end: comments", async ({ page }) => {
-    await seed(page, { user: SOKHA })
+    await signUpViaApi(page, newAccount("Reader"))
     await page.goto("/novel/ink-witch/1")
     const end = visible(page.getByRole("region", { name: "End of chapter 1" }))
     await end.scrollIntoViewIfNeeded()
@@ -79,7 +80,7 @@ test.describe("readers and search", () => {
 /** Settings > Reading > Theme applies to the whole site (not only the novel reader). */
 test.describe("site theme", () => {
   test("Settings: Dark + Save makes the whole site dark, and it stays dark after a reload", async ({ page }) => {
-    await seed(page, { user: SOKHA })
+    await signUpViaApi(page, newAccount("Reader"))
     await page.goto("/settings")
     await expect(page.locator("html")).not.toHaveClass(/dark/)
     await visible(page.getByRole("radio", { name: "Dark" })).click()

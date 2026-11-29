@@ -48,8 +48,6 @@
   "noUpdatesTitle": "No updates yet",
   "noUpdatesText": "Posts from {name} will show here.",
   "today": "Today",
-  "daysAgo": "{count, plural, one {# day ago} other {# days ago}}",
-  "postStats": "♥ {likes} · {count, plural, one {# comment} other {# comments}}",
   "aboutLocation": "Location",
   "aboutLanguages": "Languages",
   "aboutSince": "Creating since",

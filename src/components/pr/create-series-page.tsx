@@ -41,9 +41,8 @@ import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
-import { demoData, type Genre, type Weekday } from "@/data"
+import type { Weekday } from "@/data"
 import { Link } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as api from "@/lib/api/creator"
 import { uploadImage } from "@/lib/api/uploads"
 import { creatorKeys, useMySeries, useSeriesEdit } from "@/lib/creator"
@@ -60,14 +59,12 @@ import {
   TITLE_MAX,
   TITLE_MIN,
   WEEK,
-  nextSampleCover,
-  nextWorkId,
   sortDays,
   type Age,
   type Lang,
   type StudioGenre,
 } from "@/lib/creator-studio"
-import { withDemo } from "@/lib/demo-api"
+
 import { useLocalize } from "@/lib/localize"
 import { genreFromSlug, genreSlug } from "@/lib/routes"
 import { useAppStore } from "@/lib/store"
@@ -77,10 +74,7 @@ import { Effect } from "@animate-ui/react/primitives/effects/effect"
 /**
  * Create series (spec §15, prototype CreateSeries/): four steps (Basics / Story / Cover / Publishing) with an error
  * summary per step, a reader preview on the side and drafts saved automatically, then the "in review" screen.
- * - Demo: the draft autosaves to the store's `draftSeries` (keyed "new" or by the work id, so `?draft=C3` continues the
- *   dashboard's draft); Submit puts the work in `myWorks` with status "review", where the admin series queue finds it.
- *   A cover is a sample cover from the demo catalogue (the prototype's "Cover uploaded").
- * - Real API: Save draft creates or updates the series as a draft (POST/PUT /creator/series); Submit saves it too and
+ * - Save draft creates or updates the series as a draft (POST/PUT /creator/series); Submit saves it too and
  *   then submits it for review (POST …/submit, V21-01): the same "in review" screen, and an admin approves it in the
  *   series queue. The cover is a real upload. `?draft=<id>` continues one of the creator's series. Every field is saved
  *   (V21-02): second genre, 13+ / 16+ / 18+, every update day, the release time and the Fast Pass switch. PUT replaces
@@ -137,7 +131,7 @@ const blank = (): Draft => ({
   days: [],
   time: DEFAULT_HOUR,
   // The prototype starts with Fast Pass off; the API's default for a new series is on (V21-02).
-  fastPass: !DEMO_MODE && api.DEFAULT_SERIES_FAST_PASS.on,
+  fastPass: api.DEFAULT_SERIES_FAST_PASS.on,
   agree: false,
   run: "ongoing",
   ahead: api.DEFAULT_SERIES_FAST_PASS.ahead,
@@ -180,17 +174,12 @@ export function CreateSeriesPage() {
   )
 }
 
-/** Picks the draft to continue: `?draft=<id>` (a demo work, or one of the creator's series in real mode) or a new one. */
+/** Picks the draft to continue: `?draft=<id>` (one of the creator's series) or a new one. */
 function Start() {
   const params = useSearchParams()
   const draftId = params.get("draft")
-  if (!DEMO_MODE && draftId) return <RealDraft id={draftId} />
-  // Only a draft can be continued here; a series in review or live is changed in Manage series.
-  const work = draftId ? useAppStore.getState().myWorks.find((w) => w.id === draftId && w.status === "draft") : undefined
-  const seed: Partial<Draft> = work
-    ? { format: work.format, title: work.title, genre: work.genre, summary: work.summary, cover: work.cover, days: [work.day] }
-    : {}
-  return <Wizard key={work?.id ?? "new"} workId={work?.id ?? null} seed={seed} />
+  if (draftId) return <RealDraft id={draftId} />
+  return <Wizard key="new" workId={null} seed={{}} />
 }
 
 function RealDraft({ id }: { id: string }) {
@@ -259,13 +248,12 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
   const hourLabel = useHourLabel()
   const coverErrorText = useCoverUploadErrorText()
   const studioName = useStudioName()
-  const myWorks = useAppStore((s) => s.myWorks)
-  const realSeries = useMySeries({ q: "", visibility: "" }, !DEMO_MODE)
+  const realSeries = useMySeries({ q: "", visibility: "" }, true)
   const draftKey = workId ?? "new"
 
   const [d, setD] = useState<Draft>(() => ({ ...blank(), ...seed, ...readDraft(useAppStore.getState().draftSeries?.[draftKey]) }))
   // Real API: the series this draft has become (after Save draft), so the next save updates it.
-  const [savedId, setSavedId] = useState<string | null>(DEMO_MODE ? null : workId)
+  const [savedId, setSavedId] = useState<string | null>(workId)
   // A draft being continued opens at its first unfinished step.
   const [step, setStep] = useState<Step>(() => (workId ? firstOpenStep({ ...blank(), ...seed, ...readDraft(useAppStore.getState().draftSeries?.[draftKey]) }) : "basics"))
   const [tried, setTried] = useState<Partial<Record<Step, boolean>>>({})
@@ -291,10 +279,7 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
 
   // Titles already used: the catalogue and the creator's other series.
   const taken = new Set(
-    (DEMO_MODE
-      ? [...demoData.series.map((s) => s.title), ...myWorks.filter((w) => w.id !== workId).map((w) => w.title)]
-      : (realSeries.data ?? []).filter((r) => r.series.id !== savedId).map((r) => r.series.title)
-    ).map((x) => x.trim().toLowerCase())
+    (realSeries.data ?? []).filter((r) => r.series.id !== savedId).map((r) => r.series.title).map((x) => x.trim().toLowerCase())
   )
   const unit = d.format
 
@@ -363,9 +348,7 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
     }
   }
   function pickCover() {
-    if (!DEMO_MODE) return fileRef.current?.click()
-    update({ cover: nextSampleCover(d.cover) })
-    toast.success(t("coverSample"))
+    fileRef.current?.click()
   }
 
   // ---- saving
@@ -393,23 +376,6 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
 
   async function saveDraft() {
     saveLocal(d)
-    if (DEMO_MODE) {
-      // A draft the dashboard lists (`?draft=C3`) gets the new basics too.
-      const work = workId ? useAppStore.getState().myWorks.find((w) => w.id === workId) : undefined
-      if (work && work.status === "draft") {
-        useAppStore.getState().upsertWork({
-          ...work,
-          format: d.format,
-          title: d.title.trim().length >= TITLE_MIN ? d.title.trim() : work.title,
-          genre: (d.genre || work.genre) as Genre,
-          summary: d.summary.trim(),
-          cover: d.cover,
-          day: sortDays(d.days)[0] ?? work.day,
-        })
-      }
-      toast.success(t("draftSaved"))
-      return
-    }
     // The API needs the basics before it can keep a draft.
     if (problems("basics").length) {
       setTried((x) => ({ ...x, basics: true }))
@@ -433,38 +399,15 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
   async function submit() {
     setBusy("submit")
     try {
-      if (DEMO_MODE) {
-        await withDemo(() => null)
-        const store = useAppStore.getState()
-        const existing = workId ? store.myWorks.find((w) => w.id === workId) : undefined
-        const id = existing?.id ?? nextWorkId(store.myWorks)
-        store.upsertWork({
-          id,
-          title: d.title.trim(),
-          format: d.format,
-          genre: d.genre as Genre,
-          status: "review",
-          eps: existing?.eps ?? 0,
-          day: sortDays(d.days)[0] ?? "Sat",
-          cover: d.cover,
-          views: existing?.views ?? "0",
-          subs: existing?.subs ?? "0",
-          likes: existing?.likes ?? "0",
-          summary: d.summary.trim(),
-        })
-        clearLocal()
-        setDone({ id, title: d.title.trim(), live: false, format: d.format })
-      } else {
-        let s = savedId ? await api.updateSeries(savedId, toInput(d)) : await api.createSeries(toInput(d))
-        setSavedId(s.id)
-        // The cover is saved now: a second try (after a failed submit) keeps it instead of sending the upload again.
-        setD((x) => ({ ...x, coverUploadId: null }))
-        // A draft (or one with changes requested) goes to review; one an admin hid answers 403 hidden_by_admin.
-        if (s.visibility !== "review" && s.visibility !== "published") s = await api.submitSeries(s.id)
-        await qc.invalidateQueries({ queryKey: creatorKeys.all })
-        clearLocal()
-        setDone({ id: s.id, title: s.title, live: s.visibility === "published", format: s.type })
-      }
+      let s = savedId ? await api.updateSeries(savedId, toInput(d)) : await api.createSeries(toInput(d))
+      setSavedId(s.id)
+      // The cover is saved now: a second try (after a failed submit) keeps it instead of sending the upload again.
+      setD((x) => ({ ...x, coverUploadId: null }))
+      // A draft (or one with changes requested) goes to review; one an admin hid answers 403 hidden_by_admin.
+      if (s.visibility !== "review" && s.visibility !== "published") s = await api.submitSeries(s.id)
+      await qc.invalidateQueries({ queryKey: creatorKeys.all })
+      clearLocal()
+      setDone({ id: s.id, title: s.title, live: s.visibility === "published", format: s.type })
       window.scrollTo({ top: 0 })
     } catch (error) {
       fail(error)
@@ -589,7 +532,7 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
                             onSelect={() => update({ format: f })}
                             title={<span className="text-[13px] leading-[18px] font-semibold">{t(f === "comic" ? "formatComic" : "formatNovel")}</span>}
                             description={t(f === "comic" ? "formatComicDesc" : "formatNovelDesc")}
-                            disabled={!DEMO_MODE && !!savedId}
+                            disabled={!!savedId}
                           />
                         ))}
                       </div>
@@ -778,21 +721,19 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
                       <FieldLabel id="cs-cover-l" required>
                         {t("coverLabel")}
                       </FieldLabel>
-                      {!DEMO_MODE ? (
-                        <input
-                          ref={fileRef}
-                          type="file"
-                          accept="image/jpeg,image/png"
-                          className="sr-only"
-                          tabIndex={-1}
-                          aria-labelledby="cs-cover-l"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0]
-                            e.target.value = ""
-                            if (file) void pickFile(file)
-                          }}
-                        />
-                      ) : null}
+                      <input
+                        ref={fileRef}
+                        type="file"
+                        accept="image/jpeg,image/png"
+                        className="sr-only"
+                        tabIndex={-1}
+                        aria-labelledby="cs-cover-l"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0]
+                          e.target.value = ""
+                          if (file) void pickFile(file)
+                        }}
+                      />
                       {coverProgress !== null ? (
                         <div role="status" className="flex aspect-[3/4] flex-col items-center justify-center gap-3 rounded-card border-[1.5px] border-dashed border-border-strong bg-subtle p-4 text-center max-md:aspect-auto max-md:min-h-[180px] dark:bg-muted">
                           <span className="text-[13px] leading-[18px] font-semibold">{t("coverUploading", { percent: coverProgress })}</span>
@@ -805,7 +746,7 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
                             alt={t("coverPreviewAlt")}
                             width={440}
                             height={587}
-                            unoptimized={!DEMO_MODE}
+                            unoptimized
                             className="aspect-[3/4] w-full rounded-card border object-cover max-md:max-w-[200px]"
                           />
                           <div className="flex gap-1.5">
@@ -834,8 +775,7 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
                             setDropping(false)
                             const file = e.dataTransfer.files?.[0]
                             if (!file) return
-                            if (DEMO_MODE) pickCover()
-                            else void pickFile(file)
+                            void pickFile(file)
                           }}
                           className={cn(
                             "flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-card border-[1.5px] border-dashed border-border-strong bg-subtle p-3 text-center transition-colors outline-none hover:border-primary hover:bg-selected focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 max-md:aspect-auto max-md:min-h-[180px] dark:bg-muted",
@@ -867,7 +807,7 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
                       <div className="flex items-center gap-3">
                         <div className="relative flex size-[72px] shrink-0 items-center justify-center overflow-hidden rounded-card bg-muted text-[11px] text-muted-foreground">
                           {cover ? (
-                            <Image src={cover} alt="" width={144} height={192} unoptimized={!DEMO_MODE} className="absolute inset-x-0 top-0 h-[133%] w-full object-cover" />
+                            <Image src={cover} alt="" width={144} height={192} unoptimized className="absolute inset-x-0 top-0 h-[133%] w-full object-cover" />
                           ) : (
                             "1:1"
                           )}
@@ -967,7 +907,7 @@ function Wizard({ workId, seed }: { workId: string | null; seed: Partial<Draft> 
           <PreviewCaption>{t("readerPreview")}</PreviewCaption>
           <div className="overflow-hidden rounded-card border bg-card shadow-xs">
             <div className="relative flex aspect-[3/4] items-center justify-center bg-subtle bg-[image:repeating-linear-gradient(135deg,#f4f4f5_0_12px,#fafafa_12px_24px)] text-xs text-muted-foreground dark:bg-muted dark:bg-none">
-              {cover ? <Image src={cover} alt="" fill sizes="300px" unoptimized={!DEMO_MODE} className="object-cover" /> : t("coverFallback")}
+              {cover ? <Image src={cover} alt="" fill sizes="300px" unoptimized className="object-cover" /> : t("coverFallback")}
             </div>
             <div className="flex flex-col gap-1.5 p-3.5">
               <div className="flex flex-wrap gap-1.5">

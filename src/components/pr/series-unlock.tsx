@@ -7,12 +7,10 @@ import { toast } from "sonner"
 import { UnlockDialog, type UnlockMode } from "@/components/pr/unlock-dialog"
 import { episodePrice, episodesCost, type Episode, type Series } from "@/data"
 import { usePathname, useRouter } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as realCoins from "@/lib/api/coins"
 import { ApiError, idempotencyKey } from "@/lib/api/client"
 import { walletKeys } from "@/lib/api/keys"
 import type { Viewer } from "@/lib/api/me"
-import { unlock } from "@/lib/demo-api"
 import { meKeys, useAccountEmail, useSeriesViewer } from "@/lib/me"
 import { useEpisodes } from "@/lib/queries"
 import { readerHref, seriesHref } from "@/lib/routes"
@@ -103,9 +101,8 @@ export function useSeriesUnlock(
     const bundleList = lockedFast.length > 1 && lockedFast.some((e) => e.n === target.episode.n) ? lockedFast : null
     const mode: UnlockMode = target.mode === "all" && bundleList ? "all" : "one"
     const list = mode === "all" && bundleList ? bundleList : [target.episode]
-    // Each episode at its own price (real API); the demo's are all 5 coins.
+    // Each episode at its own price.
     const price = episodePrice(target.episode)
-    const cost = episodesCost(list)
     const saveRequest = () =>
       store().setPendingUnlock({ seriesId: series.id, episode: target.episode.n, ...(mode === "all" ? { bundle: true } : {}) })
 
@@ -150,21 +147,14 @@ export function useSeriesUnlock(
           setLoading(true)
           const done: number[] = []
           try {
-            if (DEMO_MODE) {
-              await unlock(series.id, list[0].n)
-              store().spendCoins(cost)
-              for (const e of list) store().unlockEpisode(series.id, e.n)
-              done.push(...list.map((e) => e.n))
-            } else {
-              // The API unlocks one episode per call: the bundle is each locked episode in turn.
-              for (const e of list) {
-                const key = unlockKeys.current.get(e.n) ?? idempotencyKey()
-                unlockKeys.current.set(e.n, key)
-                const result = await realCoins.unlockEpisode(series.slug, e.n, key)
-                unlockKeys.current.delete(e.n)
-                done.push(e.n)
-                if (email) applyBalance(qc, email, result.balance)
-              }
+            // The API unlocks one episode per call: the bundle is each locked episode in turn.
+            for (const e of list) {
+              const key = unlockKeys.current.get(e.n) ?? idempotencyKey()
+              unlockKeys.current.set(e.n, key)
+              const result = await realCoins.unlockEpisode(series.slug, e.n, key)
+              unlockKeys.current.delete(e.n)
+              done.push(e.n)
+              if (email) applyBalance(qc, email, result.balance)
             }
             toast.success(
               list.length > 1
@@ -176,10 +166,10 @@ export function useSeriesUnlock(
             router.push(readerHref(series, n))
           } catch (error) {
             // Not enough coins (402) or an episode that is free now (409): the balance may have changed.
-            if (!DEMO_MODE && email && error instanceof ApiError) void qc.invalidateQueries({ queryKey: walletKeys.balance(email) })
+            if (email && error instanceof ApiError) void qc.invalidateQueries({ queryKey: walletKeys.balance(email) })
             toast.error(tt("unlockFailed"))
           } finally {
-            if (!DEMO_MODE && email && done.length > 0) {
+            if (email && done.length > 0) {
               qc.setQueryData<Viewer>(meKeys.viewer(email, series.slug), (v) =>
                 v ? { ...v, unlocked: [...new Set([...v.unlocked, ...done])].sort((a, b) => a - b) } : v
               )

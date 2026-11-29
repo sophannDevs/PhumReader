@@ -16,7 +16,7 @@ A separate Spring Boot API lives in `backend/` (Phase 2, see "Scope rules").
 - Next.js (App Router) + TypeScript (strict), Tailwind CSS, shadcn/ui (Radix), lucide-react.
 - next-intl with locales `en` and `km`. `src/messages/km.json` is built from `design/i18n/km-dictionary.json`
   (draft; native review needed before launch).
-- react-hook-form + zod, TanStack Query (demo API or real API), zustand + persist, sonner.
+- react-hook-form + zod, TanStack Query (API client), zustand + persist, sonner.
 - Fonts via next/font: Inter, Kantumruy Pro (Khmer), Noto Serif (novel reader option); Battambang, Koulen and
   Fasthand (Khmer subset, the webtoon text layer of T47, loaded only where a layer is drawn).
 - Package manager: **npm** only (no pnpm or yarn). Node 22 LTS or newer. The dev machine runs Windows.
@@ -38,15 +38,11 @@ Key tokens: `--primary #00DC64`, `--primary-foreground #04210F` (never white tex
 zinc neutrals, `--radius 10px`.
 
 ## Scope rules
-- **Frontend (V2.1, docs/CHECKLIST.md):** demo data, no real payments, no deployment.
-  - Every "server" call in demo mode goes through `src/lib/demo-api.ts`: 300–800 ms delay, plus the URL flags
-    `?demo=empty`, `?demo=error` and `?demo=slow`.
-  - All app state (user, coins, subs, unlocks, reading position, settings, reports, blocked, my works, admin
-    decisions…) lives in a zustand store persisted to localStorage. See "Simulated state" in design/spec.md.
+- **Frontend (V2.1, docs/CHECKLIST.md):** demo content, no real payments, no deployment.
+  - App state that the API does not store yet (V2.1 features such as reports, my works, admin decisions…) lives in a
+    zustand store persisted to localStorage. See "Simulated state" in design/spec.md and the Assumptions.
   - Payments: simulate KHQR, ABA Pay and card. Show only `[PAYMENT PROVIDER FORM]` and `[KHQR PLACEHOLDER]`. Never
     build real card fields. Keep every placeholder listed in foundations.md §8 visible.
-  - Demo logins: reader@phumireader.app / PhumiReader1! · creator@phumireader.app / Creator1! ·
-    admin@phumireader.app / Admin1! (opens /admin) · email code 123456.
   - Policy pages are draft templates. Keep the "have a lawyer review" warning.
 - **Backend (Phase 2, docs/BACKEND_CHECKLIST.md, design in docs/BACKEND.md):** follows the plan doc "Toonwave V2 –
   Implementation plan" (https://claude.ai/artifact/9bbCmhSxqAbRZeTbjU8QVT; Toonwave = PhumiReader). A separate
@@ -55,9 +51,8 @@ zinc neutrals, `--radius 10px`.
   allowed only for the optional local helper services (`docker-compose.yml`: Redis, Meilisearch, S3 storage (RustFS),
   Mailpit; `npm run services:docker:up`). Still no Dockerfile, no Testcontainers and no Docker in CI: `./gradlew check`
   and the tests need no Docker.
-  - The frontend has two modes, chosen at build time: demo (`NEXT_PUBLIC_DEMO=1`: demo-api.ts and the local store)
-    and real (the API through `src/lib/api`). Both must keep working. V2.1 features that the API does not have yet
-    run on the local store in real mode too; list them under "Assumptions".
+  - The frontend always uses the real API through `src/lib/api`; there is no demo mode. V2.1 features that the API
+    does not have yet run on the local store; list them under "Assumptions".
   - Backend commands (settings in `backend/.env`, git-ignored): `cd backend && ./gradlew bootRun`,
     `cd backend && ./gradlew check`, `npm run api:gen` (TypeScript types from backend/openapi/openapi.json).
   - A backend task is done when its acceptance criteria pass and `./gradlew check` passes (plus lint/typecheck/build
@@ -76,7 +71,7 @@ src/components/pr/             PhumiReader patterns (SeriesCard, EpisodeRow, Unl
                                CommentThread, StepsBar, OptionCard, Timeline, FastPassLockCard, StatCard …)
 src/components/layout/         SiteHeader, SiteFooter, MobileTabBar, ReaderBars, CreatorNav, AdminShell, AuthSplitLayout
 src/data/                      demo-data.json + typed helpers
-src/lib/                       demo-api.ts, store.ts, utils, formatters (dates in ICT, Khmer month names)
+src/lib/                       store.ts, utils, formatters (dates in ICT, Khmer month names)
 src/lib/api/                   the real API client (the only place that may call fetch)
 src/messages/                  en.json, km.json
 docs/CHECKLIST.md              the V2.1 task list and progress (docs/CHECKLIST-v1.md: the finished V1 list)
@@ -132,7 +127,7 @@ npm run lint           ESLint
 npm run typecheck      tsc --noEmit
 npm run build          production build
 npm test               Vitest component + unit tests (jsdom, MSW mocks the API)
-npm run test:e2e       Playwright key flows in demo mode (dev server, NEXT_PUBLIC_DEMO=1)
-npm run test:e2e:real  Playwright key flows against the local backend on :8080 (builds the app in real mode)
+npm run test:e2e       Playwright e2e against the real API (backend on :8080; builds and starts the site on :3100)
+npm run test:e2e:real  same command as test:e2e
 npm run api:gen        TypeScript types from backend/openapi/openapi.json
 ```

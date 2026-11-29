@@ -17,22 +17,20 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as real from "@/lib/api/creators"
 import { creatorKeys } from "@/lib/api/keys"
-import { withDemo } from "@/lib/demo-api"
+
 import { useAccountEmail, useFailed } from "@/lib/me"
 import { formatDate } from "@/lib/format"
-import { useDemoFlag } from "@/lib/queries"
-import { useAppStore } from "@/lib/store"
+
 import { cn } from "@/lib/utils"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 
 /**
  * Earnings (spec §18, prototype Earnings/): period 30 days / 3 months / 6 months, stat cards (money stays
  * [USD AMOUNT] at [REVENUE SHARE]%), coins by month as a chart or a table, by-series breakdown, payouts and payout
- * history. Without a payout method (store `payoutSet`) a warning shows and history says "On hold"; the dialog shows the
- * [PAYOUT PROVIDER FORM] placeholder. Demo: demo numbers (?demo=empty = no coins). Real API (V21-05): GET /creator/earnings
+ * history. Without a payout method (no `method` in the payout data) a warning shows and history says "On hold"; the dialog shows the
+ * [PAYOUT PROVIDER FORM] placeholder. The API (V21-05): GET /creator/earnings
  * (the last 6 months from the creator's Fast Pass unlocks, by series; readers = people who unlocked that month, added up
  * over the period) and the payout method (aba / bank) saved with the account.
  */
@@ -44,31 +42,16 @@ type EarningsData = {
   months: { year: number; month: number }[]
   /** Coins earned per month */
   coins: number[]
-  /** Unlocks and readers per month; null in the demo (worked out from the price) */
+  /** Unlocks and readers per month; null when the API has no split (worked out from the price) */
   unlocks: number[] | null
   readers: number[] | null
   /** Payouts, newest first: [ISO date, coins] */
   history: [string, number][]
-  /** Real API: the series with their coins per month; null in the demo (the store's works share the total) */
+  /** The series with their coins per month; null when the API has no breakdown */
   series: EarningsSeries[] | null
-  /** Real API: where payouts go; undefined in the demo (store `payoutSet`) */
+  /** Where payouts go (null: no payout method yet) */
   method?: real.PayoutMethod | null
 }
-
-const DEMO_MONTHS = [6, 7, 8, 9, 10, 11].map((month) => ({ year: 2026, month }))
-const DEMO: EarningsData = {
-  months: DEMO_MONTHS,
-  coins: [1240, 1610, 1980, 2450, 2830, 3420],
-  unlocks: null,
-  readers: null,
-  series: null,
-  history: [
-    ["2026-11-01", 2830],
-    ["2026-10-01", 2450],
-    ["2026-09-01", 1980],
-  ],
-}
-const NONE: EarningsData = { ...DEMO, coins: [0, 0, 0, 0, 0, 0], history: [] }
 
 const ymOf = (month: string) => ({ year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) })
 /** A finished month is paid on the 1st of the next one. */
@@ -91,8 +74,6 @@ function fromApi(e: real.CreatorEarnings): EarningsData {
 /** Fast Pass price and the prototype's "≈ 2.6 unlocks each". */
 const PRICE = 5
 const UNLOCKS_PER_READER = 2.6
-/** Share of the coins that come from Fast Pass on the published series (the rest are tips, prototype). */
-const FAST_PASS_SHARE = 0.94
 
 const fmt = (n: number) => n.toLocaleString("en-US")
 
@@ -108,27 +89,25 @@ export function EarningsPage() {
 function Earnings() {
   const t = useTranslations("earnings")
   const ts = useTranslations("states")
-  const flag = useDemoFlag()
   const email = useAccountEmail()
-  const storePayoutSet = useAppStore((s) => s.payoutSet)
   const [period, setPeriod] = useState<Period>("6m")
   const [asTable, setAsTable] = useState(false)
   const [methodOpen, setMethodOpen] = useState(false)
   const query = useQuery({
-    queryKey: DEMO_MODE ? ["earnings", flag] : creatorKeys.earnings(email ?? ""),
-    queryFn: () => (DEMO_MODE ? withDemo(() => DEMO, { empty: () => NONE }) : real.fetchEarnings().then(fromApi)),
-    enabled: DEMO_MODE || !!email,
+    queryKey: creatorKeys.earnings(email ?? ""),
+    queryFn: () => real.fetchEarnings().then(fromApi),
+    enabled: !!email,
   })
 
   const n = period === "30d" ? 1 : period === "3m" ? 3 : 6
   const data = query.data
-  const payoutSet = data && data.method !== undefined ? data.method !== null : storePayoutSet
+  const payoutSet = !!data?.method
   const coins = data ? data.coins.slice(-n) : []
   const months = data ? data.months.slice(-n) : []
   const total = coins.reduce((a, b) => a + b, 0)
   const unlocks = data?.unlocks ? data.unlocks.slice(-n).reduce((a, b) => a + b, 0) : Math.round(total / PRICE)
   const readers = data?.readers ? data.readers.slice(-n).reduce((a, b) => a + b, 0) : Math.round(total / PRICE / UNLOCKS_PER_READER)
-  // Real API: this month against the one before (the demo shows the prototype's 21 %).
+  // This month against the one before (the prototype's 21 % when there is no breakdown).
   const previous = data && data.series ? (data.coins[data.coins.length - 2] ?? 0) : null
   const pct = previous === null ? 21 : previous > 0 ? Math.round(((coins[coins.length - 1] - previous) / previous) * 100) : null
 
@@ -297,18 +276,11 @@ function CoinsTable({ months, coins, unlocks }: { months: Months; coins: number[
 
 function BySeries({ total, data, n }: { total: number; data: EarningsData; n: number }) {
   const t = useTranslations("earnings")
-  const works = useAppStore((s) => s.myWorks).filter((w) => w.status !== "draft")
-  const live = works.filter((w) => w.status === "published")
-  // Demo: the works in the store share the total. Real API: each series' own coins in the period.
-  const rows = data.series
-    ? data.series.map((s) => {
-        const coins = s.coins.slice(-n).reduce((a, b) => a + b, 0)
-        return { w: { id: s.id, title: s.title, cover: s.cover ?? "", status: s.live ? "published" : "review" }, coins, pct: total ? Math.round((coins / total) * 100) : 0 }
-      })
-    : works.map((w) => {
-        const coins = w.status === "published" && live.length ? Math.round((total * FAST_PASS_SHARE) / live.length) : 0
-        return { w, coins, pct: total ? Math.round((coins / total) * 100) : 0 }
-      })
+  // Each series' own coins in the period.
+  const rows = (data.series ?? []).map((s) => {
+    const coins = s.coins.slice(-n).reduce((a, b) => a + b, 0)
+    return { w: { id: s.id, title: s.title, cover: s.cover ?? "", status: s.live ? "published" : "review" }, coins, pct: total ? Math.round((coins / total) * 100) : 0 }
+  })
   return (
     <section aria-labelledby="by-title" className="rounded-card border bg-card shadow-xs">
       <h2 id="by-title" className="type-h3 px-5 pt-5 max-md:px-4 max-md:pt-4">
@@ -421,20 +393,16 @@ function MethodDialog({ open, onOpenChange, current }: { open: boolean; onOpenCh
   const [saving, setSaving] = useState(false)
 
   async function save() {
-    if (DEMO_MODE) {
-      useAppStore.getState().setPayoutSet(true)
-    } else {
-      // Only the kind of account is saved: the account details come from the payout provider's form.
-      setSaving(true)
-      try {
-        await real.setPayoutMethod(method)
-        await qc.invalidateQueries({ queryKey: creatorKeys.earnings(email ?? "") })
-      } catch (error) {
-        failed(error)
-        return
-      } finally {
-        setSaving(false)
-      }
+    // Only the kind of account is saved: the account details come from the payout provider's form.
+    setSaving(true)
+    try {
+      await real.setPayoutMethod(method)
+      await qc.invalidateQueries({ queryKey: creatorKeys.earnings(email ?? "") })
+    } catch (error) {
+      failed(error)
+      return
+    } finally {
+      setSaving(false)
     }
     onOpenChange(false)
     toast.success(t("methodSaved"))

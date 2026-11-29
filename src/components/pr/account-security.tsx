@@ -28,23 +28,20 @@ import { Input } from "@/components/ui/input"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useRouter } from "@/i18n/navigation"
 import * as account from "@/lib/api/account"
-import { DEMO_MODE } from "@/lib/api/config"
-import { withDemo } from "@/lib/demo-api"
 import { errorCode, fieldErrors, retryAfterSeconds } from "@/lib/api/errors"
 import { meKeys } from "@/lib/api/keys"
 import { UploadError, uploadImage } from "@/lib/api/uploads"
 import { formatDate, initials } from "@/lib/format"
 import { toUser } from "@/lib/session"
-import { defaultSettings, useAppStore, useCoins, useUser } from "@/lib/store"
+import { useAppStore, useCoins, useUser } from "@/lib/store"
 import { useRestoreFocus } from "@/lib/use-restore-focus"
 import { useWaitText } from "@/lib/use-wait-text"
 import { cn } from "@/lib/utils"
 
 /**
  * Account pieces of Settings (V2.1, prototype Settings/): profile photo, email, inline password change, the
- * devices signed in, and delete account. Demo mode simulates them on the store; with the real API they call
+ * devices signed in, and delete account. They call
  * /me/avatar, /auth/change-password, /auth/change-email, /auth/devices and /auth/delete-account.
  */
 
@@ -67,7 +64,7 @@ const field = "flex min-w-0 flex-col gap-2"
 
 // ---------------------------------------------------------------- profile photo
 
-/** 56 px avatar with "Change photo": the demo only says so; the real API uploads a square JPG / PNG and sets it. */
+/** 56 px avatar with "Change photo": uploads a square JPG / PNG and sets it. */
 export function AvatarRow({ name }: { name: string }) {
   const t = useTranslations("account")
   const user = useUser()
@@ -126,31 +123,29 @@ export function AvatarRow({ name }: { name: string }) {
             variant="outline"
             size="sm"
             loading={busy}
-            onClick={() => (DEMO_MODE ? toast(t("photoDemo")) : input.current?.click())}
+            onClick={() => input.current?.click()}
           >
             {t("changePhoto")}
           </Button>
-          {!DEMO_MODE && user?.avatarUrl ? (
+          {user?.avatarUrl ? (
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => void remove()}>
               {t("removePhoto")}
             </Button>
           ) : null}
         </div>
-        <span className="text-xs leading-4 text-muted-foreground">{DEMO_MODE ? t("photoHint") : t("avatarHint")}</span>
-        {DEMO_MODE ? null : (
-          <input
-            ref={input}
-            type="file"
-            accept="image/jpeg,image/png"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              if (file) void pick(file)
-            }}
-          />
-        )}
+        <span className="text-xs leading-4 text-muted-foreground">{t("avatarHint")}</span>
+        <input
+          ref={input}
+          type="file"
+          accept="image/jpeg,image/png"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) void pick(file)
+          }}
+        />
       </div>
     </div>
   )
@@ -172,17 +167,13 @@ export function EmailField({ email }: { email: string }) {
           {t("verified")}
         </Badge>
       </div>
-      {DEMO_MODE ? (
-        <span className={fieldHint}>{t("emailHelp")}</span>
-      ) : (
-        <span className={cn(fieldHint, "flex flex-wrap items-center gap-x-1")}>
-          {t("emailChangeHint")}
-          <Button variant="link" className="h-auto p-0 text-[13px]" onClick={() => setOpen(true)}>
-            {t("changeEmail")}
-          </Button>
-        </span>
-      )}
-      {DEMO_MODE ? null : <ChangeEmailDialog open={open} onOpenChange={setOpen} />}
+      <span className={cn(fieldHint, "flex flex-wrap items-center gap-x-1")}>
+        {t("emailChangeHint")}
+        <Button variant="link" className="h-auto p-0 text-[13px]" onClick={() => setOpen(true)}>
+          {t("changeEmail")}
+        </Button>
+      </span>
+      <ChangeEmailDialog open={open} onOpenChange={setOpen} />
     </div>
   )
 }
@@ -334,10 +325,9 @@ export function PasswordRow() {
   const [error, setError] = useState("")
 
   const save = useMutation({
-    // Demo: the fake API (delay, ?demo=error), nothing is stored.
-    mutationFn: () => (DEMO_MODE ? withDemo(() => undefined) : account.changePassword(pw.cur, pw.nw)),
+    mutationFn: () => account.changePassword(pw.cur, pw.nw),
     onSuccess: () => {
-      toast.success(t(DEMO_MODE ? "passwordUpdated" : "passwordChanged"))
+      toast.success(t("passwordChanged"))
       void qc.invalidateQueries({ queryKey: meKeys.devicesAll })
       toggle(false)
     },
@@ -380,7 +370,7 @@ export function PasswordRow() {
       <div className="flex items-center justify-between gap-4 max-md:items-start">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className={fieldLabel}>{t("password")}</span>
-          <span className={fieldHint}>{DEMO_MODE ? t("passwordAge") : t("changePasswordDesc")}</span>
+          <span className={fieldHint}>{t("changePasswordDesc")}</span>
         </div>
         <Button variant="outline" size="sm" className="shrink-0" aria-expanded={open} onClick={() => toggle(!open)}>
           {open ? ts("close") : t("changePassword")}
@@ -487,13 +477,12 @@ export function Devices() {
 
 /**
  * "Delete your account?" (screen 12-settings-delete-dialog): type DELETE to confirm. The real API also asks for
- * the password and erases the account after its grace period; the demo clears this device's account data.
+ * the password and erases the account after its grace period; 
  */
 export function DeleteAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("account")
   const ts = useTranslations("settings")
   const locale = useLocale()
-  const router = useRouter()
   const coins = useCoins()
   const failed = useFailureToast()
   const restoreFocus = useRestoreFocus()
@@ -525,28 +514,12 @@ export function DeleteAccountDialog({ open, onOpenChange }: { open: boolean; onO
   }
 
   const typed = text.trim() === "DELETE"
-  const ready = typed && (DEMO_MODE || password.length > 0)
+  const ready = typed && (password.length > 0)
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!ready) return
-    if (!DEMO_MODE) return remove.mutate()
-    const s = useAppStore.getState()
-    const email = s.user?.email
-    useAppStore.setState({
-      user: null,
-      subscriptions: [],
-      lastRead: {},
-      unlocked: {},
-      pos: {},
-      historyHidden: [],
-      coins: 3,
-      settings: { ...defaultSettings, langs: [...defaultSettings.langs] },
-      accounts: s.accounts.filter((a) => a.email !== email),
-    })
-    close(false)
-    toast.success(t("accountDeleted"))
-    setTimeout(() => router.push("/"), 800)
+    remove.mutate()
   }
 
   return (
@@ -562,33 +535,31 @@ export function DeleteAccountDialog({ open, onOpenChange }: { open: boolean; onO
             <DialogTitle className="type-h3">{t("deleteTitle")}</DialogTitle>
             <DialogDescription className="text-[13px] leading-[18px]">
               {t("deleteLose", { coins })}
-              {DEMO_MODE ? null : ` ${t("deleteDesc")}`}
+              {` ${t("deleteDesc")}`}
             </DialogDescription>
           </DialogHeader>
           <div className={field}>
             <Label htmlFor="del-in">{t("typeDelete")}</Label>
             <Input id="del-in" value={text} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(e) => setText(e.target.value)} />
           </div>
-          {DEMO_MODE ? null : (
-            <div className={field}>
-              <Label htmlFor="delete-password">{t("currentPassword")}</Label>
-              <PasswordInput
-                id="delete-password"
-                autoComplete="current-password"
-                value={password}
-                aria-invalid={wrong}
-                onChange={(e) => {
-                  setPassword(e.target.value)
-                  setWrong(false)
-                }}
-              />
-              {wrong ? (
-                <p role="alert" className={fieldError}>
-                  {t("wrongPassword")}
-                </p>
-              ) : null}
-            </div>
-          )}
+          <div className={field}>
+            <Label htmlFor="delete-password">{t("currentPassword")}</Label>
+            <PasswordInput
+              id="delete-password"
+              autoComplete="current-password"
+              value={password}
+              aria-invalid={wrong}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setWrong(false)
+              }}
+            />
+            {wrong ? (
+              <p role="alert" className={fieldError}>
+                {t("wrongPassword")}
+              </p>
+            ) : null}
+          </div>
           <DialogFooter className="gap-2 sm:justify-end">
             <Button type="button" variant="ghost" onClick={() => close(false)}>
               {ts("cancel")}

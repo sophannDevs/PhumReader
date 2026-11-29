@@ -93,7 +93,7 @@ function CommentsBody({ series, seriesCount, ep, closed }: { series: Series; ser
   const episode = ep ? episodes.data?.find((e) => e.n === ep) : undefined
   const count = episode ? episodeCommentCount(episode) : seriesCount
   const scopeLabel = ep ? t(novel ? "chapterN" : "episodeN", { n: ep }) : t(novel ? "allChapters" : "allEpisodes")
-  const data = useCommentThreads(series, ep ? `${series.slug}:${ep}` : series.slug)
+  const data = useCommentThreads(ep ? `${series.slug}:${ep}` : series.slug)
   const blocked = useAppStore((s) => s.blocked)
   const [sort, setSort] = useState<"top" | "new">("top")
   const [creatorOnly, setCreatorOnly] = useState(false)

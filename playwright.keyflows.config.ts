@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test"
  * P6-03: the six key flows (design/spec.md "Key flows to test end to end") against the real API, on desktop Chrome,
  * an emulated Android phone (Pixel 7) and an iPhone (iPhone 15, WebKit). `npm run test:e2e:flows`.
  *
- * - Locally (E2E_BASE_URL unset): the app is built in real mode and started on :3100, like playwright.real.config.ts;
+ * - Locally (E2E_BASE_URL unset): the app is built in real mode and started on :3100, like playwright.config.ts;
  *   the backend must run on :8080 with the payment simulator
  *   (`cd backend && PAYMENTS_SIMULATOR=true PAYWAY_HOSTED_CHECKOUT=false ./gradlew bootRun`).
  * - Staging: E2E_BASE_URL=https://… (no web server is started here); see e2e/real-helpers.ts for E2E_PAYMENT and
@@ -34,8 +34,6 @@ export default defineConfig({
         command: "npm run build && npx next start -p 3100",
         url: "http://localhost:3100",
         reuseExistingServer: true,
-        // Real mode: a process variable wins over the demo setting in .env.local.
-        env: { NEXT_PUBLIC_DEMO: "0" },
         timeout: 300_000,
       },
   projects: [

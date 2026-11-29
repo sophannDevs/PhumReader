@@ -11,21 +11,16 @@ import { Controller, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { authDraft } from "@/components/auth/auth-draft"
 import { loginSchema, type LoginValues } from "@/components/auth/auth-schemas"
-import { AuthHead, AuthNote, authInput, authLink, FieldError, OrDivider, PasswordField, SubmitButton } from "@/components/auth/auth-ui"
+import { AuthHead, authInput, authLink, FieldError, OrDivider, PasswordField, SubmitButton } from "@/components/auth/auth-ui"
 import { AppleIcon, FacebookIcon, GoogleIcon } from "@/components/auth/social-icons"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { demoData } from "@/data"
-import { DEMO_MODE } from "@/lib/api/config"
 import { errorCode, retryAfterSeconds } from "@/lib/api/errors"
 import { currentUser, logIn, socialLogIn, socialReady, type SocialProvider } from "@/lib/session"
 import type { StoredUser } from "@/lib/store"
 import { useWaitText } from "@/lib/use-wait-text"
-
-/** The demo locks the form after 3 wrong passwords (prototype); the real API answers 429 after 5. */
-const DEMO_TRIES = 3
 
 const SOCIALS: { id: SocialProvider; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "google", icon: GoogleIcon },
@@ -35,7 +30,7 @@ const SOCIALS: { id: SocialProvider; icon: React.ComponentType<{ className?: str
 
 type FormAlert = { title: string; text?: string; reset?: boolean }
 
-/** Log in: email + password (Show, Caps Lock), Remember me, Forgot, wrong-password alert, social buttons, demo note. */
+/** Log in: email + password (Show, Caps Lock), Remember me, Forgot, wrong-password alert, social buttons. */
 export function LoginView({
   onForgot,
   onSignup,
@@ -66,8 +61,6 @@ export function LoginView({
   const [show, setShow] = useState(false)
   const [caps, setCaps] = useState(false)
   const [alert, setAlert] = useState<FormAlert | null>(null)
-  const [tries, setTries] = useState(0)
-  const locked = DEMO_MODE && tries >= DEMO_TRIES
 
   const emailLogin = useMutation({
     mutationFn: (v: LoginValues) => logIn(v.email, v.password, v.remember),
@@ -76,9 +69,7 @@ export function LoginView({
       const code = errorCode(e)
       const wait = retryAfterSeconds(e)
       if (code === "invalid_credentials") {
-        const n = tries + 1
-        setTries(n)
-        setAlert(DEMO_MODE && n >= DEMO_TRIES ? { title: t("locked"), reset: true } : { title: t("wrongCredentials") })
+        setAlert({ title: t("wrongCredentials") })
         // Prototype: the password is cleared and the field asks for it again.
         form.resetField("password")
         form.setError("password", { message: "passwordRequired" }, { shouldFocus: true })
@@ -129,7 +120,6 @@ export function LoginView({
 
   const busy = emailLogin.isPending || social.isPending
   const forgot = () => onForgot(form.getValues("email").trim())
-  const accounts = demoData.demoAccounts
 
   return (
     <div className="flex flex-col gap-[18px]">
@@ -156,7 +146,6 @@ export function LoginView({
         noValidate
         className="flex flex-col gap-4"
         onSubmit={form.handleSubmit((v) => {
-          if (locked) return
           setAlert(null)
           emailLogin.mutate(v)
         })}
@@ -262,22 +251,6 @@ export function LoginView({
           {t("createAccount")}
         </button>
       </p>
-
-      {DEMO_MODE ? (
-        <AuthNote>
-          <span>{t("demoLogin", { email: accounts[0].email, password: accounts[0].password })}</span>
-          {accounts.length > 2 ? (
-            <span>
-              {t("demoMore", {
-                creator: accounts[1].email,
-                creatorPassword: accounts[1].password,
-                admin: accounts[2].email,
-                adminPassword: accounts[2].password,
-              })}
-            </span>
-          ) : null}
-        </AuthNote>
-      ) : null}
     </div>
   )
 }

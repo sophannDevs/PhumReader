@@ -18,7 +18,7 @@ import {
 /**
  * P6-03: the six key flows of design/spec.md ("Key flows to test end to end") against the real API, each with its
  * own new account, on desktop Chrome, Android (Pixel 7) and iPhone (WebKit): `npm run test:e2e:flows`
- * (playwright.keyflows.config.ts). The demo-mode versions stay in flows.spec.ts and admin-flows.spec.ts.
+ * (playwright.keyflows.config.ts).
  */
 
 /** The admin screens are used on a computer: the admin gets a desktop-sized window in the project's browser. */

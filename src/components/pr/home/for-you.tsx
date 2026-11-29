@@ -9,7 +9,6 @@ import { toast } from "sonner"
 import { SeriesCard } from "@/components/pr/series-card"
 import { Chip, Eyebrow, phoneSwipeRow, SectionHead } from "@/components/pr/v2-primitives"
 import { Button } from "@/components/ui/button"
-import { DEMO_MODE } from "@/lib/api/config"
 import { parseCount } from "@/lib/format"
 import { useAccountEmail } from "@/lib/me"
 import { useAccountSettings } from "@/lib/notifications"
@@ -37,7 +36,7 @@ export function ForYouSection({ genres, all }: { genres: Genre[]; all: Series[] 
   const [draft, setDraft] = useState<Genre[]>([])
 
   if (!hydrated) return null
-  const fromAccount = !DEMO_MODE && !!email
+  const fromAccount = !!email
   if (fromAccount && !account) return null
   const prefs = fromAccount && account ? ((account.preferences.genres ?? null) as Genre[] | null) : storePrefs
   const savePicks = (genres: Genre[]) => savePreferences(qc, email, { genres }).catch(() => toast.error(tt("actionFailed")))

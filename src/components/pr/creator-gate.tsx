@@ -11,9 +11,8 @@ import { Eyebrow, StateBox } from "@/components/pr/v2-primitives"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Link, usePathname } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { useCreator } from "@/lib/queries"
-import { isCreator, useAppStore, useHydrated, useUser } from "@/lib/store"
+import { useAppStore, useHydrated, useUser } from "@/lib/store"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 
 /**
@@ -86,7 +85,6 @@ export function CreatorGate({ title, eyebrow, children }: { title: string; eyebr
       />
     )
   }
-  if (DEMO_MODE) return isCreator(user) ? <>{children}</> : shell(notCreator)
   if (dashboard.isPending) return shell(<GateSkeleton />)
   if (dashboard.isError) {
     return shell(

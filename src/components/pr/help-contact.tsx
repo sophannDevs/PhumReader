@@ -21,9 +21,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Link } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { createTicket } from "@/lib/api/help"
-import { withDemo } from "@/lib/demo-api"
 import { localDigits } from "@/lib/format"
 import { useAppStore, useHydrated } from "@/lib/store"
 import { cn } from "@/lib/utils"
@@ -105,8 +103,7 @@ export function HelpContact() {
 
   const send = useMutation({
     mutationFn: async () => {
-      if (DEMO_MODE) return withDemo(() => ({ ticket: `T-${58213 + Math.floor(Math.random() * 900)}` }), { delay: 900 })
-      // Real mode (V21-07): the API saves the ticket and emails it to the support address.
+      // The API saves the ticket and emails it to the support address (V21-07).
       const v = form.getValues()
       return { ticket: await createTicket({ topic: v.topic, email: v.email.trim(), order: v.order, message: v.msg.trim(), locale }) }
     },

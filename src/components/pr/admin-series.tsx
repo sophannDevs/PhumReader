@@ -28,11 +28,9 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { DEMO_MODE } from "@/lib/api/config"
 import { actions, useAdminQueues, type QueueSeries } from "@/lib/admin"
 import { REVIEW_ITEMS } from "@/lib/creator-studio"
 import { useLocalize } from "@/lib/localize"
-import { useAppStore, type ReviewNote } from "@/lib/store"
 
 const CHECKS = 4
 const CHANGES = REVIEW_ITEMS.length
@@ -44,9 +42,7 @@ const PRETICK = { contact: 0, watermark: 1, similar: 2 } as const
  * flags, and the selected series with a 4-item checklist. Approve stays disabled until every check is ticked;
  * "Request changes" pre-ticks reasons from the flags and adds a note; Approve publishes the series; Reject sends it back
  * to draft. Every decision has a 6-second Undo.
- * - Demo: demo data plus the creator's own series (store `myWorks`): a decision sets that series' status, and
- *   "Request changes" saves the reasons (keys, translated where they show) and the note in `reviewNotes[id]` for Manage.
- * - Real API (V21-01): GET /admin/series-review (oldest first, Load more); after the Undo window the decision calls
+ * - API (V21-01): GET /admin/series-review (oldest first, Load more); after the Undo window the decision calls
  *   POST /admin/series/{id}/approve, /request-changes (the reason keys and the note) or /reject. When another admin
  *   decided first (409 not_in_review) the decision is undone, a message says so and the queue reloads.
  */
@@ -94,7 +90,7 @@ export function AdminSeriesReview() {
                     alt=""
                     width={72}
                     height={96}
-                    unoptimized={!DEMO_MODE}
+                    unoptimized
                     className="h-12 w-9 shrink-0 rounded-[6px] object-cover"
                   />
                 ) : (
@@ -161,33 +157,15 @@ function SeriesDetail({
   const allChecked = Array.from({ length: CHECKS }, (_, i) => !!checks[i]).every(Boolean)
   const headingId = `${id}-h`
 
-  // Demo: store changes for the creator's own series (Manage reads the status and reviewNotes); other demo rows just
-  // leave the queue through the decision log. Real mode: the API call (`commit`) runs once the Undo window closes.
-  const store = () => useAppStore.getState()
-  const setStatus = (status: "published" | "changes" | "draft" | "review") => {
-    if (item.own) store().setWorkStatus(item.id, status)
-  }
-  const saveNote = (value: ReviewNote | null) => {
-    if (item.own) store().setReviewNote(item.id, value)
-  }
-  const savedNote = () => store().reviewNotes[item.id] ?? null
+  // The API call (`commit`) runs once the Undo window closes.
   const base = { key: item.key, queue: "series" as const, label: item.title }
 
   const approve = () => {
     if (!allChecked) return
-    const prevNote = savedNote()
     decide({
       ...base,
       action: "approve",
-      apply: () => {
-        setStatus("published")
-        saveNote(null)
-      },
-      revert: () => {
-        setStatus("review")
-        saveNote(prevNote)
-      },
-      commit: DEMO_MODE ? undefined : () => actions.approveSeries(item.id),
+      commit: () => actions.approveSeries(item.id),
       toast: t("toast_approved"),
     })
   }
@@ -209,19 +187,10 @@ function SeriesDetail({
       return
     }
     const text = note.trim()
-    const prevNote = savedNote()
     decide({
       ...base,
       action: "changes",
-      apply: () => {
-        setStatus("changes")
-        saveNote({ items, note: text })
-      },
-      revert: () => {
-        setStatus("review")
-        saveNote(prevNote)
-      },
-      commit: DEMO_MODE ? undefined : () => actions.requestSeriesChanges(item.id, items, text),
+      commit: () => actions.requestSeriesChanges(item.id, items, text),
       toast: t("toast_changes"),
     })
     setAsking(false)
@@ -231,9 +200,7 @@ function SeriesDetail({
     decide({
       ...base,
       action: "reject",
-      apply: () => setStatus("draft"),
-      revert: () => setStatus("review"),
-      commit: DEMO_MODE ? undefined : () => actions.rejectSeries(item.id),
+      commit: () => actions.rejectSeries(item.id),
       toast: t("toast_rejected"),
     })
 
@@ -249,7 +216,7 @@ function SeriesDetail({
             alt={t("coverAlt", { title: item.title })}
             width={192}
             height={256}
-            unoptimized={!DEMO_MODE}
+            unoptimized
             className="aspect-[3/4] w-24 shrink-0 rounded-[10px] border object-cover"
           />
         ) : (

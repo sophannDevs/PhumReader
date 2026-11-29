@@ -14,17 +14,15 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Link, usePathname } from "@/i18n/navigation"
 import { ApiError } from "@/lib/api/client"
-import { DEMO_MODE } from "@/lib/api/config"
 import { priorityOf, useAdminQueues, useOverview, usePaymentCounts, useReports } from "@/lib/admin"
 import { initials } from "@/lib/format"
-import { isAdmin, useAppStore, useHydrated, useUser } from "@/lib/store"
+import { useAppStore, useHydrated, useUser } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
 type Access = "wait" | "login" | "denied" | "error" | "ok"
 
 /**
- * Who may use the admin area: demo mode checks the account's role (admin@phumireader.app), real mode asks the API
- * (GET /admin/overview answers 403 to everybody else).
+ * Who may use the admin area: the API decides (GET /admin/overview answers 403 to everybody else).
  */
 function useAdminAccess(): { access: Access; retry: () => void } {
   const user = useUser()
@@ -34,17 +32,13 @@ function useAdminAccess(): { access: Access; retry: () => void } {
     ? "wait"
     : !user
       ? "login"
-      : DEMO_MODE
-        ? isAdmin(user)
-          ? "ok"
-          : "denied"
-        : overview.isPending
-          ? "wait"
-          : overview.isError
-            ? overview.error instanceof ApiError && overview.error.status === 403
-              ? "denied"
-              : "error"
-            : "ok"
+      : overview.isPending
+        ? "wait"
+        : overview.isError
+          ? overview.error instanceof ApiError && overview.error.status === 403
+            ? "denied"
+            : "error"
+          : "ok"
   return { access, retry: () => void overview.refetch() }
 }
 
@@ -104,11 +98,6 @@ function AdminTopBar({ showUser }: { showUser: boolean }) {
       <div className="flex h-14 items-center gap-2.5 px-4 md:px-6">
         <Logo tone="light" className="focus-visible:ring-offset-surface" />
         <Badge variant="dark">{t("badgeAdmin")}</Badge>
-        {DEMO_MODE ? (
-          <Badge variant="warn" className="max-md:hidden">
-            {t("badgeDemo")}
-          </Badge>
-        ) : null}
         {showUser && user ? (
           <span className="ml-auto flex min-w-0 items-center gap-2 text-[13px] leading-[18px]">
             <span
@@ -162,24 +151,15 @@ function AccessCard({ denied, email }: { denied: boolean; email: string }) {
 type NavItem = { href: string; label: string; count?: number | string; urgent?: boolean }
 
 /**
- * Side menu counts: demo – the demo queues; real mode – the series to review and the open reports from the API, and
- * for Payments the overview's open refund requests (V21-06) without the ones decided here. Like the prototype and the
- * demo, the Payments count is refund requests only; the overview's cards show "Paid but no coins" separately.
+ * Side menu counts from the API: the series to review and the open reports, and for Payments the overview's open
+ * refund requests (V21-06) without the ones decided here. The Payments count is refund requests only; the overview's
+ * cards show "Paid but no coins" separately.
  */
 function useNavCounts() {
   const queues = useAdminQueues()
   const overview = useOverview()
-  const realReports = useReports(DEMO_MODE ? undefined : "open")
+  const realReports = useReports("open")
   const payments = usePaymentCounts()
-  const loaded = !!queues.query.data
-  if (DEMO_MODE) {
-    return {
-      series: loaded ? queues.series.length : undefined,
-      reports: loaded ? queues.reports.length : undefined,
-      urgent: queues.reports.some((r) => priorityOf(r.reason) === "urgent"),
-      payments: loaded ? queues.refunds.length : undefined,
-    }
-  }
   return {
     series: queues.seriesTotal ?? overview.data?.seriesInReview,
     reports: overview.data?.openReports,
@@ -200,15 +180,13 @@ function AdminNav() {
     { href: "/admin/reports", label: t("nav_reports"), count: counts.reports, urgent: counts.urgent },
     { href: "/admin/payments", label: t("nav_payments"), count: counts.payments },
   ]
-  // V1 screens without a V2.1 design stay reachable in real mode (the demo has no data for them).
-  const extras: NavItem[] = DEMO_MODE
-    ? []
-    : [
-        { href: "/admin/users", label: t("nav_users") },
-        { href: "/admin/content", label: t("nav_content") },
-        { href: "/admin/orders", label: t("nav_orders") },
-        { href: "/admin/audit", label: t("nav_audit") },
-      ]
+  // V1 screens without a V2.1 design stay reachable.
+  const extras: NavItem[] = [
+    { href: "/admin/users", label: t("nav_users") },
+    { href: "/admin/content", label: t("nav_content") },
+    { href: "/admin/orders", label: t("nav_orders") },
+    { href: "/admin/audit", label: t("nav_audit") },
+  ]
 
   // Phones: bring the current item into view when it starts off-screen.
   useEffect(() => {

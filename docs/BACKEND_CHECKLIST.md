@@ -7,8 +7,8 @@ same task ids, same "depends on" and the same acceptance criteria. "Toonwave" in
 It replaces the earlier B01–B52 list.
 
 Sources of truth: the plan doc, `CLAUDE.md`, `docs/BACKEND.md` (decisions and local adaptations),
-`docs/CHECKLIST.md` (frontend assumptions), `design/spec.md`, `design/demo-data.json`, `src/lib/demo-api.ts`,
-`src/lib/store.ts`, `src/data/types.ts`.
+`docs/CHECKLIST.md` (frontend assumptions), `design/spec.md`, `design/demo-data.json`, `src/lib/store.ts`,
+`src/data/types.ts`.
 
 ## Local adaptations of the plan
 
@@ -32,7 +32,8 @@ Sources of truth: the plan doc, `CLAUDE.md`, `docs/BACKEND.md` (decisions and lo
   (from P1-07 on), and commit both.
 - Every API task adds tests: success path, validation errors, permission errors, and a double submit where
   relevant.
-- Demo mode (`NEXT_PUBLIC_DEMO=1`, demo-api.ts, local store) keeps working until P5-07 removes it.
+- Demo mode is removed: no `NEXT_PUBLIC_DEMO`, no `demo-api.ts`, no `?demo=` flags. The website uses the real API only
+  (V2-110 in `docs/CHECKLIST.md`).
 - No secrets in the repo. `.env.example` files hold names and dev-only values; real values live in `backend/.env`
   and `.env.local` (git-ignored) and in each platform's secret store.
 - Money: balances change only through the ledger, in one transaction with a wallet row lock; every payment and
@@ -1550,9 +1551,8 @@ All 74 plan tasks, and where each one lives.
 36. **Test account on Supabase dev:** the real check of part 5 created
     `part5-check-20261106150150@phumreader.test`, now `part5-check-20261106150150-moved@phumreader.test`
     (password `Phumreader2?`), and left it waiting for deletion. The demo reader's settings were put back.
-37. **The real API is the default.** `NEXT_PUBLIC_DEMO=1` builds the Phase 1 demo; the setting is read at build
-    time, so one build serves one mode. Pages not connected yet keep using the demo data in both modes until their
-    part of Step 5.
+37. **The real API is the only mode.** The `NEXT_PUBLIC_DEMO` build switch was removed (V2-110 in `docs/CHECKLIST.md`);
+    the Step 5 wording about pages that keep the demo data no longer applies.
 38. **The session in the website:** the header's name and email stay in localStorage only as a hint (no flash on
     load); on every full page load `GET /me` confirms it, refreshing once if the access token has expired. A
     signed-in call that still gets 401 after the refresh logs the header out. The refresh cookie is HttpOnly, so
@@ -1565,8 +1565,8 @@ All 74 plan tasks, and where each one lives.
 41. **`/reset?token=`** asks for a new password with the sign-up rules. Success signs this device out locally and
     offers Log in; a used or expired link offers a new one (`/login?mode=forgot`). The page is not indexed. P4-09's
     separate `/signup`, `/verify` and `/forgot` addresses are not built: those views stay in `/login?mode=`.
-42. **Demo hints stay** on the sign-in pages (demo account, code 123456): they are true for the dev API as well.
-    P5-07 removes them.
+42. **Demo hints removed:** the demo account hints on the sign-in pages went with demo mode (V2-110). The dev API still
+    sends the sign-up code 123456.
 43. **New Khmer strings** (sign-in errors, the reset page) need a native speaker's review.
 44. **404 status on a cold server:** with Cache Components, the first request for an unknown series or episode
     streams the page's static shell (status 200) and then the not-found content inside it; from the second
@@ -1587,7 +1587,7 @@ All 74 plan tasks, and where each one lives.
 48. **Server-side checks still read the demo data:** `generateStaticParams`, `generateMetadata` and the
     server-side 404 for unknown slugs and episode numbers use `src/data` (the seed is the same 48 series). A
     series that exists only in the API would 404 until P5-07 moves these to `BACKEND_URL`. The API's own 404
-    answers are handled in the browser (`notFound()`); `?demo=` flags do nothing with the real API.
+    answers are handled in the browser (`notFound()`). (The `?demo=` flags were removed with demo mode, V2-110.)
 49. **Locked episodes with the real API:** the reader asks the API; 402 `episode_locked` sends it to the series
     page with the unlock dialog. The unlock calls `POST /series/{slug}/episodes/{n}/unlock` and updates the wallet
     and the viewer's unlocked list (done in P5-07).

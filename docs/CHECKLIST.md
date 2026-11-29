@@ -7,10 +7,8 @@ One task at a time, in order. Each task: build → `npm run lint && npm run type
 `Fxx: …` or `Txx: …`. "Screens" refers to `design/screens/`; "Spec" refers to the section in `design/spec.md`;
 "Prototype" refers to `design/prototype-src/<Page>/`.
 
-- Demo logins: reader@phumireader.app / PhumiReader1! · creator@phumireader.app / Creator1! · admin@phumireader.app /
-  Admin1! · email code 123456.
-- State flags: add `?demo=empty`, `?demo=error` or `?demo=slow` to any page URL.
-- Both frontend modes must keep working: demo (`NEXT_PUBLIC_DEMO=1`) and real (the API in `backend/`).
+- Demo mode is removed (V2-110): the website always uses the real API in `backend/`. There are no demo logins, no
+  `?demo=` flags and no `NEXT_PUBLIC_DEMO`. The seeded accounts are in README.md; the dev sign-up code is 123456.
 
 **Work order:** F01–F04 → T14 → F05–F09 → T13 → F10 → T16 → F11 → T18 → F12 → F13 → T21 → F14–F19 → F20–F23 →
 T32 → T33 → T34 → F24–F27 → T39–T42 (all done 2026-11-11) → T43 → T44 → T45. A V2.1 task marked "→ Fnn" is ticked
@@ -829,3 +827,25 @@ docs/BACKEND_CHECKLIST.md, "V2.1 API additions" (V21-01 … V21-07).
 - V2-109 (T47) **First CSS module**: `next.config.ts`: the Turbopack `*.css` rule now excludes `.module.css`
   (`panel-overlay.module.css` is the first CSS module). Known gap, not fixed: `clear` and `remove` in
   `use-panel-uploads` do not revoke blob previews; only `importPanels` and unmount do.
+- V2-110 (no task ID) **Demo mode removed**: the real API is the only mode. Removed: `src/lib/demo-api.ts`,
+  `src/lib/demo-flags.ts`, `NEXT_PUBLIC_DEMO`, the `?demo=empty|error|slow` flags, the demo logins, the code-based
+  password reset, the local 3-try sign-in lock, `/demo/crash`, the creator dashboard's sample comments, the Settings
+  download-request simulation, the offline "simulate back online" button and the search demo filter. The rules
+  that depended on demo accounts or flags are superseded: V2-10 (demo roles), V2-23 (`?demo=unavailable`), the
+  code reset and 3-try lock parts of V2-33 and V2-34, and V2-63 (the flag checks). The rest of those entries still
+  applies. Kept: `src/data/` and `design/demo-data.json` (the backend seed reads it), the covers and panels, the
+  local store for the V2.1 features the API lacks, the backend `DemoSeeder`, and the pinned "today" date. The store
+  version is 4: it drops the persisted accounts and `payoutSet`. Empty, error and slow states are covered by Vitest
+  and MSW (for example `src/components/pr/home-series-states.test.tsx`), not by the flags.
+- V2-111 (no task ID) **CI and e2e after demo mode**: `.github/workflows/ci.yml` runs no Playwright (no backend or
+  Docker there): lint, typecheck, `npm test`, `api:check` and the build for the website, and `./gradlew check` for the
+  API. The nightly key flows (`e2e-nightly.yml`) are unchanged and run only when `STAGING_URL` is set.
+  `npm run test:e2e` and `npm run test:e2e:real` are the same real-mode `playwright test` (the backend on :8080 must run
+  with `PAYMENTS_SIMULATOR=true` and `PAYWAY_HOSTED_CHECKOUT=false`). `playwright.real.config.ts` is removed.
+  Coverage lost: `e2e/states.spec.ts`, `e2e/flows.spec.ts` and `e2e/admin-flows.spec.ts` are removed, the mobile
+  Pixel 5 project is removed, and the manage-series test that hides and shows a comic episode is gone with them, not
+  replaced. Not verified after this change: `e2e/real.spec.ts` test 4 and key flows 2 and 6 in
+  `e2e/key-flows.real.spec.ts`, because the local backend ran with `PAYMENTS_SIMULATOR=false`.
+- V2-112 (no task ID) **Glass Compass dates in the seed**: `src/data/demo-data.json` gives the Fast Pass episodes free
+  dates of Nov 12, Nov 19 and Nov 26, 2026. As of 2026-11-29 all three have passed, and the API uses the real clock,
+  so any e2e precondition that needs those episodes to be locked no longer holds. Check it before the next run.

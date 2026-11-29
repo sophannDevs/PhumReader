@@ -9,10 +9,8 @@ import { CodeView } from "@/components/auth/code-view"
 import { DoneView } from "@/components/auth/done-view"
 import { ForgotView, SentView } from "@/components/auth/forgot-view"
 import { LoginView } from "@/components/auth/login-view"
-import { NewPasswordForm } from "@/components/auth/new-password-form"
 import { SignupView } from "@/components/auth/signup-view"
-import { AuthHead } from "@/components/auth/auth-ui"
-import { setPasswordWithCode, type PendingCode } from "@/lib/session"
+import type { PendingCode } from "@/lib/session"
 import { useAppStore, type StoredUser } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { SlidingTab, SlidingTabs } from "@/components/ui/sliding-tabs"
@@ -22,14 +20,13 @@ type Mode = "signup" | "forgot" | "verify" | null
 /** The `?mode=` that reopens a state (Log in has none). */
 function modeOf(f: FlowState): Mode {
   if (f.view === "signup") return "signup"
-  if (f.view === "code") return f.purpose === "signup" ? "verify" : "forgot"
-  if (f.view === "forgot" || f.view === "sent" || f.view === "newpass") return "forgot"
+  if (f.view === "code") return "verify"
+  if (f.view === "forgot" || f.view === "sent") return "forgot"
   return null
 }
 
 const BASE: FlowState = {
   view: "login",
-  purpose: "signup",
   pending: null,
   ui: null,
   resetEmail: "",
@@ -46,7 +43,7 @@ function flowFromUrl(params: URLSearchParams): FlowState {
   if (mode === "signup") return { ...base, view: "signup" }
   if (mode === "forgot") return { ...base, view: "forgot" }
   // Opened from an address (e.g. an email link): "Resend code" sends a new one right away.
-  if (mode === "verify" && email) return { ...base, view: "code", purpose: "signup", pending: { email, resendAfterSeconds: 0 } }
+  if (mode === "verify" && email) return { ...base, view: "code", pending: { email, resendAfterSeconds: 0 } }
   return base
 }
 
@@ -74,9 +71,9 @@ function writeUrl(f: FlowState) {
 const secondsFromNow = (s: number) => Date.now() + s * 1000
 
 /**
- * The V2.1 /login card (spec §5): Log in ↔ Sign up tabs, Sign up → 6-digit code, Forgot → code → new password
- * (demo; the real API emails a /reset link instead) → Log in with a success message, and the Done step
- * ("Welcome back, Sokha · Taking you back to …"). New accounts continue to /welcome.
+ * The /login card (spec §5): Log in ↔ Sign up tabs, Sign up → 6-digit code, Forgot → "check your email" (the reset link
+ * is emailed; /reset sets the password), and the Done step ("Welcome back, Sokha · Taking you back to …"). New accounts
+ * continue to /welcome.
  */
 export function AuthFlow() {
   const t = useTranslations("auth")
@@ -125,8 +122,8 @@ export function AuthFlow() {
     setFlow({ ...flow, view: "done", flash: false, done: { name: user.name, isNew } })
   }
 
-  const toCode = (purpose: FlowState["purpose"], pending: PendingCode | null, patch: Partial<FlowState> = {}) =>
-    go({ view: "code", purpose, pending, resendAt: secondsFromNow(pending?.resendAfterSeconds ?? 30), ...patch })
+  const toCode = (pending: PendingCode | null, patch: Partial<FlowState> = {}) =>
+    go({ view: "code", pending, resendAt: secondsFromNow(pending?.resendAfterSeconds ?? 30), ...patch })
 
   const tabbed = flow.view === "login" || flow.view === "signup"
 
@@ -160,7 +157,7 @@ export function AuthFlow() {
           }}
           onSignup={() => go({ view: "signup" })}
           onDone={(user) => finish(user, false)}
-          onNeedsCode={(email) => toCode("signup", { email, resendAfterSeconds: 30 })}
+          onNeedsCode={(email) => toCode({ email, resendAfterSeconds: 30 })}
         />
       ) : null}
 
@@ -170,16 +167,14 @@ export function AuthFlow() {
             if (email) authDraft.login = { ...authDraft.login, email }
             go({ view: "login" })
           }}
-          onSubmitted={(pending, ui) => toCode("signup", pending, { ui })}
+          onSubmitted={(pending, ui) => toCode(pending, { ui })}
         />
       ) : null}
 
       {flow.view === "forgot" ? (
         <ForgotView
           onBack={() => go({ view: "login" })}
-          onSent={(email, withCode) =>
-            withCode ? toCode("reset", null, { resetEmail: email }) : go({ view: "sent", resetEmail: email })
-          }
+          onSent={(email) => go({ view: "sent", resetEmail: email })}
         />
       ) : null}
 
@@ -187,35 +182,14 @@ export function AuthFlow() {
 
       {flow.view === "code" ? (
         <CodeView
-          key={`${flow.purpose}:${flow.pending?.email ?? flow.resetEmail}`}
-          purpose={flow.purpose}
-          email={flow.purpose === "signup" ? (flow.pending?.email ?? "") : flow.resetEmail}
+          key={flow.pending?.email ?? ""}
+          email={flow.pending?.email ?? ""}
           pending={flow.pending}
           resendAt={flow.resendAt}
           onResent={(seconds) => go({ resendAt: secondsFromNow(seconds) })}
-          onBack={() => go({ view: flow.purpose === "signup" ? "signup" : "forgot" })}
+          onBack={() => go({ view: "signup" })}
           onVerified={(user) => finish(user, true)}
-          onResetCodeOk={() => go({ view: "newpass" })}
         />
-      ) : null}
-
-      {flow.view === "newpass" ? (
-        <div className="flex flex-col gap-[18px]">
-          <AuthHead
-            title={t("resetTitle")}
-            sub={t.rich("newPassFor", {
-              email: flow.resetEmail,
-              b: (chunks) => <strong className="font-semibold break-all text-foreground">{chunks}</strong>,
-            })}
-          />
-          <NewPasswordForm
-            save={(password) => setPasswordWithCode(flow.resetEmail, password)}
-            onSaved={() => {
-              authDraft.login = { remember: true, email: flow.resetEmail }
-              go({ view: "login", flash: true })
-            }}
-          />
-        </div>
       ) : null}
 
       {flow.view === "done" && flow.done ? <DoneView name={flow.done.name} isNew={flow.done.isNew} ui={flow.ui} /> : null}

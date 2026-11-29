@@ -5,7 +5,6 @@ import { useTranslations } from "@/i18n/translations"
 import { useReport } from "@/components/pr/report-dialog"
 import { Badge } from "@/components/ui/badge"
 import type { Series } from "@/data"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as real from "@/lib/api/me"
 import { useAskToLogin } from "@/lib/me"
 import { useLocalize } from "@/lib/localize"
@@ -81,7 +80,7 @@ export function SeriesAbout({ series, synopsis, secondGenre }: { series: Series;
           onClick={() => (user ? openReport({
                   kind: "series",
                   target: series.title,
-                  onSend: DEMO_MODE ? undefined : (reason, details) => real.reportSeries(series.slug, reason, details),
+                  onSend: (reason, details) => real.reportSeries(series.slug, reason, details),
                 }) : askToLogin())}
         >
           {t("reportIt")}

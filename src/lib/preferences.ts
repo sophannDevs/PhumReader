@@ -2,7 +2,6 @@ import type { QueryClient } from "@tanstack/react-query"
 import type { Genre } from "@/data"
 import type { Locale } from "@/i18n/routing"
 import * as account from "@/lib/api/account"
-import { DEMO_MODE } from "@/lib/api/config"
 import { meKeys } from "@/lib/api/keys"
 import { useAppStore } from "@/lib/store"
 
@@ -26,7 +25,7 @@ export async function savePreferences(qc: QueryClient, email: string | undefined
   const store = useAppStore.getState()
   if (change.genres) store.setPrefs(change.genres)
   if (change.storyLanguages) store.setSettings({ langs: change.storyLanguages })
-  if (DEMO_MODE || !email) return
+  if (!email) return
   const saved = await account.patchSettings({ preferences: change })
   qc.setQueryData<account.Settings>(meKeys.settings(email), (old) => (old ? { ...old, preferences: saved.preferences } : saved))
 }

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 import { AdminShell } from "@/components/layout/admin-shell"
 import { AdminDecisions } from "@/components/pr/admin-kit"
 import { AdminPage } from "@/components/pr/admin-page"
@@ -9,23 +9,9 @@ import { renderUi, screen, waitFor, within } from "@/test/render"
 import { API, http, HttpResponse, server } from "@/test/server"
 
 /**
- * The admin area on the real API: the overview never loads the demo data (no demo wait, ?demo= flags ignored), the
- * payments counts are the overview's open refund requests and "Paid but no coins" without the ones decided here (an
+ * The admin area on the real API: the payments counts are the overview's open refund requests and "Paid but no coins" without the ones decided here (an
  * older API without those counts: the loaded rows, "N+" while more pages wait), and the report queue loads more pages.
  */
-
-// Counts the demo data loads (demo-api's `withDemo`): real mode must never run one.
-const demo = vi.hoisted(() => ({ calls: 0 }))
-vi.mock("@/lib/demo-api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/demo-api")>()
-  return {
-    ...actual,
-    withDemo: (...args: Parameters<typeof actual.withDemo>) => {
-      demo.calls++
-      return actual.withDemo(...args)
-    },
-  }
-})
 
 const NOW = "2026-11-10T02:00:00Z"
 type Paged = { items: object[]; nextCursor?: string | null }
@@ -83,28 +69,16 @@ const decided = (...ids: string[]) =>
 const card = (label: string) => screen.getByRole("link", { name: new RegExp(`^${label}`) })
 
 afterEach(() => {
-  demo.calls = 0
   window.history.replaceState(null, "", "/")
 })
 
 describe("AdminPage: real API", () => {
-  it("loads the overview from the API without the demo data's wait", async () => {
+  it("loads the overview from the API", async () => {
     signIn()
     serve({ overview: overview({ openReports: 2 }), reports: { items: [report("r1"), report("r2")], nextCursor: null } })
     renderUi(<AdminPage />)
     expect(await screen.findByRole("link", { name: /^Open reports/ })).toBeInTheDocument()
     expect(within(card("Open reports")).getByText("2")).toBeInTheDocument()
-    expect(demo.calls).toBe(0)
-  })
-
-  it("ignores ?demo=error (a demo-only flag)", async () => {
-    window.history.replaceState(null, "", "/admin?demo=error")
-    signIn()
-    serve()
-    renderUi(<AdminPage />)
-    expect(await screen.findByRole("link", { name: /^Series to review/ })).toBeInTheDocument()
-    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument()
-    expect(demo.calls).toBe(0)
   })
 
   it("shows the design's payment cards with the overview's exact counts, without the ones decided here", async () => {

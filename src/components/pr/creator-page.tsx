@@ -3,7 +3,6 @@
 import { useQueries } from "@tanstack/react-query"
 import { CircleAlertIcon as AlertCircleIcon } from "@/components/animate-ui/icons/circle-alert"
 import { CircleCheckIcon as CheckCircle2Icon } from "@/components/animate-ui/icons/circle-check"
-import { HeartIcon } from "@/components/animate-ui/icons/heart"
 import { LayersIcon } from "@/components/animate-ui/icons/layers"
 import { PlusIcon } from "@/components/animate-ui/icons/plus"
 import { UploadIcon } from "@/components/animate-ui/icons/upload"
@@ -12,39 +11,34 @@ import { useSearchParams } from "next/navigation"
 import { useLocale } from "next-intl"
 import { useTranslations } from "@/i18n/translations"
 import { useState } from "react"
-import { toast } from "sonner"
 import { CreatorNav, useStudioName } from "@/components/layout/creator-nav"
 import { CreatorGate } from "@/components/pr/creator-gate"
 import { StatCard } from "@/components/pr/patterns"
 import { StateBox } from "@/components/pr/v2-primitives"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Weekday } from "@/data"
 import { Link } from "@/i18n/navigation"
 import { PLACEHOLDER_COVER } from "@/lib/api/catalog"
-import { DEMO_MODE } from "@/lib/api/config"
 import { fetchSeriesEdit } from "@/lib/api/creator"
 import { creatorKeys, useMySeries } from "@/lib/creator"
 import { FAST_PASS_AHEAD } from "@/lib/creator-studio"
-import { SUN_FIRST_WEEKDAYS, addDays, firstName, formatCount, formatShortDate, formatTime, ictDate, initials, today, weekdayOf } from "@/lib/format"
+import { SUN_FIRST_WEEKDAYS, addDays, firstName, formatCount, formatShortDate, formatTime, ictDate, weekdayOf } from "@/lib/format"
 import { useLocalize } from "@/lib/localize"
 import { useAccountEmail } from "@/lib/me"
-import { useCreator, useDemoFlag } from "@/lib/queries"
-import { useAppStore } from "@/lib/store"
+import { useCreator } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 
 /**
  * Creator dashboard (spec §14, prototype Creator/): CreatorNav, greeting, four stat cards for the last 30 days, a
- * 14-day views chart, My series with filters and a status-based main button per row, To do, new comments with an
- * inline reply and like, and the 3-step guide for a creator without series.
- * Demo: the series are the store's `myWorks` (?demo=empty shows the new-creator state). Real API: the series come
- * from GET /creator/series (their status from `visibility`: in review and changes requested too, the submission date
+ * 14-day views chart, My series with filters and a status-based main button per row, To do, and the 3-step guide for
+ * a creator without series.
+ * The series come from GET /creator/series (their status from `visibility`: in review and changes requested too, the submission date
  * from `review`) and the totals from GET /creator/dashboard; a draft's summary comes from GET /creator/series/{id} (the
- * list has none), and the placeholder cover counts as no cover. The chart, the to-do list's comment item and the
- * comments are demo data in both modes (the API has none of them yet); replies and likes last for the visit.
+ * list has none), and the placeholder cover counts as no cover. The 14-day views chart is demo data in both modes (the
+ * API has none of it yet).
  */
 
 type Status = "published" | "review" | "changes" | "draft" | "hidden"
@@ -68,19 +62,11 @@ type Row = {
   submitted?: string | null
 }
 type Filter = "all" | "live" | "wip"
-type Talk = { replied: Record<string, string>; liked: Record<string, boolean> }
 
 const STATUS_BADGE = { published: "brand", review: "warn", changes: "up", draft: "secondary", hidden: "outline" } as const
 
 /** Daily views in thousands, oldest first; the last bar is today (prototype values). */
 const VIEWS = [5.1, 4.8, 6.2, 5.9, 5.4, 7.8, 13.6, 6.0, 5.6, 6.4, 6.1, 5.8, 8.2, 14.1]
-
-/** Prototype comments on the newest episodes of the first published series (demo content, English). */
-const DEMO_COMMENTS = [
-  { id: "c1", name: "Dara K.", back: 0, text: "The lantern scene at the ferry made me cry. When does Ep. 25 come out?" },
-  { id: "c2", name: "Linh T.", back: 0, text: "Love the colours in the river panels!" },
-  { id: "c3", name: "Vibol S.", back: 1, text: "Is the old ferryman going to come back?" },
-]
 
 /** Next release date (ISO) for an update day, after `base`. */
 function nextRelease(day: Weekday, base: string): string {
@@ -112,9 +98,8 @@ function Dashboard() {
   const td = useTranslations("data")
   const locale = useLocale()
   const name = useStudioName()
-  const flag = useDemoFlag()
   const dashboard = useCreator()
-  const real = useMySeries({ q: "", visibility: "" }, !DEMO_MODE)
+  const real = useMySeries({ q: "", visibility: "" }, true)
   const email = useAccountEmail()
   // Real API: the list has no summary; each draft's comes from its edit view (same cache as Manage series).
   const draftIds = (real.data ?? []).filter((r) => r.visibility === "draft").map((r) => r.series.id)
@@ -122,25 +107,19 @@ function Dashboard() {
     queries: draftIds.map((id) => ({
       queryKey: creatorKeys.seriesEdit(email ?? "", id),
       queryFn: () => fetchSeriesEdit(id),
-      enabled: !DEMO_MODE && !!email,
+      enabled: !!email,
       retry: false,
     })),
   })
   const draftEdit = new Map(draftIds.map((id, i) => [id, drafts[i]]))
-  const storeWorks = useAppStore((s) => s.myWorks)
   const [now] = useState(() => Date.now())
   const [filter, setFilter] = useState<Filter>("all")
-  const [talk, setTalk] = useState<Talk>({ replied: {}, liked: {} })
 
-  const pending = dashboard.isPending || (!DEMO_MODE && real.isPending)
-  const error = !pending && (dashboard.isError || (!DEMO_MODE && real.isError))
-  const retry = () => void Promise.all([dashboard.refetch(), DEMO_MODE ? null : real.refetch()])
+  const pending = dashboard.isPending || real.isPending
+  const error = !pending && (dashboard.isError || real.isError)
+  const retry = () => void Promise.all([dashboard.refetch(), real.refetch()])
 
-  const works: Row[] = DEMO_MODE
-    ? flag === "empty"
-      ? []
-      : storeWorks
-    : (real.data ?? []).map(({ series: s, visibility, subscribers, review }) => {
+  const works: Row[] = (real.data ?? []).map(({ series: s, visibility, subscribers, review }) => {
         const edit = draftEdit.get(s.id)
         return {
           id: s.id,
@@ -160,9 +139,9 @@ function Dashboard() {
           submitted: review ? ictDate(Date.parse(review.submittedAt)) : null,
         }
       })
-  const subsTotal = DEMO_MODE ? 0 : (real.data ?? []).reduce((n, s) => n + s.subscribers, 0)
+  const subsTotal = (real.data ?? []).reduce((n, s) => n + s.subscribers, 0)
 
-  const base = DEMO_MODE ? today : ictDate(now)
+  const base = ictDate(now)
   const hour = new Date(now + 7 * 3_600_000).getUTCHours()
   const first = firstName(name)
   const isNew = !pending && !error && works.length === 0
@@ -234,8 +213,7 @@ function Dashboard() {
                 <MySeries works={works} filter={filter} onFilter={setFilter} base={base} />
               </div>
               <div className="flex min-w-0 flex-col gap-6">
-                <TodoCard works={works} base={base} time={time} dayName={dayName} unreplied={live ? DEMO_COMMENTS.filter((c) => !talk.replied[c.id]).length : 0} />
-                {live ? <CommentsCard live={live} talk={talk} onTalk={setTalk} /> : null}
+                <TodoCard works={works} base={base} time={time} dayName={dayName} />
               </div>
             </div>
           </>
@@ -302,40 +280,23 @@ function StartGuide() {
 }
 
 /** "▲ 12%" with the direction spelled out for screen readers. */
-function Delta({ dir, value, after }: { dir: "up" | "down"; value: number; after?: string }) {
-  const t = useTranslations("creator")
-  return (
-    <>
-      <span aria-hidden>{dir === "up" ? "▲" : "▼"} </span>
-      <span className="sr-only">{t(dir)} </span>
-      {value}%{after ? ` · ${after}` : null}
-    </>
-  )
-}
 
 function Stats({ subsTotal }: { subsTotal: number }) {
   const t = useTranslations("creator")
   const d = useCreator().data
-  const stats: { label: string; value: string | number; change?: React.ReactNode; tone?: "up" | "down"; href?: string }[] = DEMO_MODE
-    ? [
-        { label: t("statViews"), value: "182.4K", change: <Delta dir="up" value={12} />, tone: "up" },
-        { label: t("statNewSubs"), value: 1284, change: <Delta dir="up" value={8} />, tone: "up" },
-        { label: t("statLikes"), value: "24.1K", change: <Delta dir="down" value={3} />, tone: "down" },
-        { label: t("statCoins"), value: 3420, change: <Delta dir="up" value={21} after={t("seeEarnings")} />, tone: "up", href: "/creator/earnings" },
-      ]
-    : [
-        { label: t("statViews"), value: d?.totals.views ?? "0" },
-        { label: t("statSubs"), value: formatCount(subsTotal) },
-        { label: t("statLikes"), value: d?.totals.likes ?? "0" },
-        { label: t("statCoins"), value: d?.earnedCoins ?? 0, change: t("seeEarnings"), tone: "up", href: "/creator/earnings" },
-      ]
+  const stats: { label: string; value: string | number; change?: React.ReactNode; tone?: "up" | "down"; href?: string }[] = [
+    { label: t("statViews"), value: d?.totals.views ?? "0" },
+    { label: t("statSubs"), value: formatCount(subsTotal) },
+    { label: t("statLikes"), value: d?.totals.likes ?? "0" },
+    { label: t("statCoins"), value: d?.earnedCoins ?? 0, change: t("seeEarnings"), tone: "up", href: "/creator/earnings" },
+  ]
   return (
     <section aria-labelledby="stats-title" className="flex flex-col gap-6 max-md:gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="stats-title" className="type-h3">
-          {t(DEMO_MODE ? "last30" : "allTime")}
+          {t("allTime")}
         </h2>
-        <span className="text-xs leading-4 text-muted-foreground">{t(DEMO_MODE ? "compared" : "totalsNote")}</span>
+        <span className="text-xs leading-4 text-muted-foreground">{t("totalsNote")}</span>
       </div>
       <div className="grid grid-cols-2 gap-2.5 md:gap-4 lg:grid-cols-4">
         {stats.map((s) => (
@@ -515,7 +476,7 @@ function WorkRow({ w, base }: { w: Row; base: string }) {
   )
 }
 
-function TodoCard({ works, base, time, dayName, unreplied }: { works: Row[]; base: string; time: string; dayName: string; unreplied: number }) {
+function TodoCard({ works, base, time, dayName }: { works: Row[]; base: string; time: string; dayName: string }) {
   const t = useTranslations("creator")
   const locale = useLocale()
   const live = works.find((w) => w.status === "published")
@@ -529,7 +490,6 @@ function TodoCard({ works, base, time, dayName, unreplied }: { works: Row[]; bas
       desc: t("todoScheduledDesc", { day: dayName, time, count: FAST_PASS_AHEAD }),
     })
   }
-  if (unreplied > 0) items.push({ key: "reply", icon: unreplied, tone: "go", title: t("todoReply"), desc: t("todoReplyDesc") })
   for (const w of works) {
     if (w.status === "review") {
       items.push({
@@ -582,102 +542,6 @@ function TodoCard({ works, base, time, dayName, unreplied }: { works: Row[]; bas
           ))}
         </ul>
       )}
-    </section>
-  )
-}
-
-function CommentsCard({ live, talk, onTalk }: { live: Row; talk: Talk; onTalk: (next: Talk) => void }) {
-  const t = useTranslations("creator")
-  const [open, setOpen] = useState<string | null>(null)
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
-
-  function send(id: string) {
-    const text = (drafts[id] ?? "").trim()
-    if (!text) {
-      toast.error(t("replyEmpty"))
-      return
-    }
-    onTalk({ ...talk, replied: { ...talk.replied, [id]: text } })
-    setOpen(null)
-    toast.success(t("replyPosted"))
-  }
-
-  return (
-    <section aria-labelledby="cm-title" className="rounded-card border bg-card shadow-xs">
-      <div className="flex items-center justify-between gap-3 px-5 pt-5 max-md:px-4 max-md:pt-4">
-        <h2 id="cm-title" className="type-h3">
-          {t("commentsTitle")}
-        </h2>
-        <Badge variant="secondary" className="tabular-nums">
-          {DEMO_COMMENTS.length}
-        </Badge>
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-3.5 p-5 max-md:p-4">
-        {DEMO_COMMENTS.map((c) => {
-          const reply = talk.replied[c.id]
-          const liked = !!talk.liked[c.id]
-          const inputId = `reply-${c.id}`
-          return (
-            <li key={c.id} className="flex flex-col gap-1.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <span aria-hidden className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold">
-                  {initials(c.name)}
-                </span>
-                <span className="shrink-0 text-[13px] leading-[18px] font-semibold">{c.name}</span>
-                <span className="truncate text-xs leading-4 text-muted-foreground">
-                  {t("commentWhere", { title: live.title, unit: live.format, n: Math.max(1, live.eps - c.back) })}
-                </span>
-              </div>
-              <p className="text-[13px] leading-[19px] text-soft-foreground">{c.text}</p>
-              {reply ? (
-                <p className="rounded-r-md border-l-2 border-primary bg-selected px-2.5 py-1.5 text-xs leading-4 text-soft-foreground">{t("you", { text: reply })}</p>
-              ) : open === c.id ? (
-                <form
-                  className="flex gap-1.5"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    send(c.id)
-                  }}
-                >
-                  <label htmlFor={inputId} className="sr-only">
-                    {t("replyLabel", { name: c.name })}
-                  </label>
-                  <Input
-                    id={inputId}
-                    autoFocus
-                    maxLength={300}
-                    placeholder={t("replyPlaceholder")}
-                    value={drafts[c.id] ?? ""}
-                    onChange={(e) => setDrafts((d) => ({ ...d, [c.id]: e.target.value.slice(0, 300) }))}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") setOpen(null)
-                    }}
-                  />
-                  <Button type="submit" variant="brand" size="sm" className="h-9">
-                    {t("send")}
-                  </Button>
-                </form>
-              ) : (
-                <div className="-ml-3 flex gap-1">
-                  <Button variant="ghost" size="sm" onClick={() => setOpen(c.id)} aria-label={t("replyLabel", { name: c.name })}>
-                    {t("reply")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-pressed={liked}
-                    className={cn(liked && "text-brand-ink")}
-                    onClick={() => onTalk({ ...talk, liked: { ...talk.liked, [c.id]: !liked } })}
-                  >
-                    <HeartIcon className={cn("size-3.5", liked && "fill-current")} aria-hidden />
-                    {liked ? t("liked") : t("like")}
-                  </Button>
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ul>
     </section>
   )
 }

@@ -23,7 +23,6 @@ import { ParticleBurst, useBurstOnPress } from "@/components/pr/particle-burst"
 import { Skeleton } from "@/components/ui/skeleton"
 import { WEEKDAYS, genres, type Genre, type Series, type Weekday } from "@/data"
 import { Link } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { fetchCreatorProfile, type CreatorProfile } from "@/lib/api/creators"
 import { creatorKeys, meKeys } from "@/lib/api/keys"
 import { putFollow, type FollowedCreator } from "@/lib/api/me"
@@ -40,8 +39,8 @@ import { Effect } from "@animate-ui/react/primitives/effects/effect"
 /** Search terms people use (prototype `trending`): demo content, so English in both languages. */
 const TRENDING = ["Glass Compass", "romance", "Mina Sok", "tiny dragon", "fantasy", "Letters to Tuesday", "sci-fi", "Sunday Sword"]
 const PAGE = 6
-/** The demo searches everything; the API returns at most 20. */
-const LIMIT = DEMO_MODE ? 100 : 20
+/** The API returns at most 20 results. */
+const LIMIT = 20
 
 type Tab = "all" | "comic" | "novel" | "creator"
 type Sort = "relevance" | "popular" | "episodes" | "az"
@@ -600,8 +599,8 @@ function ResultRow({ series: s, k, index }: { series: Series; k: string; index: 
 }
 
 /**
- * Creator result: initials, name (links to the profile), "N series · titles", Follow. Demo: the stored follows and a
- * handle made from the name. Real API: the cards carry the creator's account id and handle; Follow reads whether the
+ * Creator result: initials, name (links to the profile), "N series · titles", Follow. A card without a handle gets one
+ * made from the name. The cards carry the creator's account id and handle; Follow reads whether the
  * reader follows them from GET /me/follows and saves with PUT / DELETE /creators/{id}/follow (shown at once, undone if
  * the call fails). Cards without an id (older answers) fall back to the profile (GET /creators/{handle}); without one
  * there is no Follow. Logged out, Follow asks to log in.
@@ -609,16 +608,14 @@ function ResultRow({ series: s, k, index }: { series: Series; k: string; index: 
 function CreatorItem({ name, series, k, index }: { name: string; series: Series[]; k: string; index: number }) {
   const t = useTranslations("search")
   const tt = useTranslations("toasts")
-  const hydrated = useHydrated()
   const user = useUser()
   const email = useAccountEmail()
   const askToLogin = useAskToLogin()
   const failed = useFailed()
   const qc = useQueryClient()
-  const stored = useAppStore((s) => s.follows.includes(name))
   const cardId = series.find((s) => s.creatorId)?.creatorId
   const handle = series.find((s) => s.creatorHandle)?.creatorHandle ?? creatorHandle(name)
-  const api = !DEMO_MODE && !!email
+  const api = !!email
   const follows = useFollowedCreators()
   const profileKey = creatorKeys.profile(handle, email ?? "")
   const profile = useQuery({
@@ -627,11 +624,7 @@ function CreatorItem({ name, series, k, index }: { name: string; series: Series[
     // Only when the cards don't say who the creator is.
     enabled: api && !cardId,
   })
-  const on = DEMO_MODE
-    ? hydrated && stored
-    : cardId
-      ? !!follows.data?.some((f) => f.id === cardId)
-      : !!profile.data?.following
+  const on = cardId ? !!follows.data?.some((f) => f.id === cardId) : !!profile.data?.following
   const loading = api && (cardId ? follows.isPending : profile.isPending)
   // A Follow or Unfollow on its way: the button waits for it (a second click would race it).
   const [saving, setSaving] = useState(false)
@@ -664,11 +657,6 @@ function CreatorItem({ name, series, k, index }: { name: string; series: Series[
     if (saving) return
     if (!user) return askToLogin()
     armFollow()
-    if (DEMO_MODE) {
-      useAppStore.getState().toggleFollow(name)
-      toast.success(tt(on ? "unfollowed" : "followed", { name }))
-      return
-    }
     if (!email) return
     const next = !on
     if (cardId) {

@@ -2,7 +2,6 @@
 
 import { type QueryClient, useQuery } from "@tanstack/react-query"
 import { useEffect } from "react"
-import { DEMO_MODE } from "@/lib/api/config"
 import { ApiError, api, type Schemas } from "@/lib/api/client"
 import * as coins from "@/lib/api/coins"
 import { useAccountEmail } from "@/lib/me"
@@ -20,7 +19,7 @@ export const walletKey = (email: string) => walletKeys.balance(email)
 
 export function useWallet() {
   const email = useAccountEmail()
-  return useQuery({ queryKey: walletKey(email ?? ""), queryFn: coins.fetchWallet, enabled: !DEMO_MODE && !!email })
+  return useQuery({ queryKey: walletKey(email ?? ""), queryFn: coins.fetchWallet, enabled: !!email })
 }
 
 /** Mounted once: copies the API's balance into the store whenever it is read or changes. */
@@ -42,7 +41,7 @@ export function useOrder(number: string) {
   return useQuery({
     queryKey: orderKey(email ?? "", number),
     queryFn: () => api.get<OrderView>(`/coins/orders/${encodeURIComponent(number)}`),
-    enabled: !DEMO_MODE && !!email,
+    enabled: !!email,
     // An unknown order stays unknown: no retries on 404.
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
   })

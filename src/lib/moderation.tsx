@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query"
 import { useEffect } from "react"
 import { toast } from "sonner"
 import { useTranslations } from "@/i18n/translations"
-import { DEMO_MODE } from "@/lib/api/config"
 import { meKeys } from "@/lib/api/keys"
 import * as real from "@/lib/api/me"
 import { useAccountEmail } from "@/lib/me"
@@ -27,7 +26,7 @@ const STATUS: Record<real.MyReport["status"], ReportStatus> = {
 export async function blockUser(name: string, userId?: string, failedText?: string): Promise<boolean> {
   const store = useAppStore.getState()
   store.block(name, userId)
-  if (DEMO_MODE || !userId) return true
+  if (!userId) return true
   try {
     await real.blockAccount(userId)
     return true
@@ -41,7 +40,7 @@ export async function blockUser(name: string, userId?: string, failedText?: stri
 export async function unblockUser(name: string, failedText?: string): Promise<boolean> {
   const userId = useAppStore.getState().blockedIds[name]
   useAppStore.getState().unblock(name)
-  if (DEMO_MODE || !userId) return true
+  if (!userId) return true
   try {
     await real.unblockAccount(userId)
     return true
@@ -58,12 +57,12 @@ export function ModerationSync() {
   const t = useTranslations("comments")
   const td = useTranslations("data")
   const tp = useTranslations("profile")
-  const enabled = !DEMO_MODE && !!email
+  const enabled = !!email
   const blocks = useQuery({ queryKey: meKeys.blocks(email ?? ""), queryFn: real.fetchBlocks, enabled })
   const reports = useQuery({ queryKey: meKeys.reports(email ?? ""), queryFn: real.fetchMyReports, enabled })
 
   useEffect(() => {
-    if (DEMO_MODE || email) return
+    if (email) return
     useAppStore.setState({ blocked: [], blockedIds: {}, reports: [] })
   }, [email])
 

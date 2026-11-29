@@ -6,7 +6,6 @@ import { ContinueCard } from "@/components/pr/continue-card"
 import { SkeletonRow } from "@/components/pr/skeletons"
 import { phoneSwipeRow, SectionHead } from "@/components/pr/v2-primitives"
 import { Button } from "@/components/ui/button"
-import type { ContinueView } from "@/data"
 import { Link } from "@/i18n/navigation"
 import { useContinueEntries } from "@/lib/me"
 import { useAppStore } from "@/lib/store"
@@ -14,11 +13,11 @@ import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /**
- * Continue reading (spec §1): 4 cards (2 on tablets, a swipe row on phones). The demo entries, with the episode
- * replaced by `lastRead` when the reader has gone further (V1 Assumption 8). Hidden when empty.
+ * Continue reading (spec §1): 4 cards (2 on tablets, a swipe row on phones) from the reader's history, with the
+ * episode replaced by `lastRead` when the reader has gone further (V1 Assumption 8). Hidden when empty.
  */
-export function ContinueReadingSection({ entries: demoEntries }: { entries: ContinueView[] }) {
-  const entries = useContinueEntries(demoEntries)
+export function ContinueReadingSection() {
+  const entries = useContinueEntries()
   const t = useTranslations("home")
   const loggedIn = useAppStore((s) => s.user !== null)
   const lastRead = useAppStore((s) => s.lastRead)

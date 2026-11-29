@@ -8,10 +8,8 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { AuthHead, AuthNote, authLink, BackButton, FieldError, SubmitButton } from "@/components/auth/auth-ui"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
-import { demoData } from "@/data"
-import { DEMO_MODE } from "@/lib/api/config"
 import { errorCode, retryAfterSeconds } from "@/lib/api/errors"
-import { checkResetCode, requestPasswordReset, resendCode, verifyEmail, type PendingCode } from "@/lib/session"
+import { resendCode, verifyEmail, type PendingCode } from "@/lib/session"
 import type { StoredUser } from "@/lib/store"
 import { useWaitText } from "@/lib/use-wait-text"
 
@@ -19,20 +17,17 @@ const RESEND_SECONDS = 30
 const secondsUntil = (at: number) => Math.max(0, Math.ceil((at - Date.now()) / 1000))
 
 /**
- * The 6-digit code step (`isCode` in the prototype): "Verify your email" after Sign up (a right code confirms
- * the account and logs in), or "Enter your reset code" in the demo's Forgot password. Resend after 30 s.
+ * The 6-digit code step after Sign up ("Verify your email": a right code confirms the account and logs in). Resend
+ * after 30 s.
  */
 export function CodeView({
-  purpose,
   email,
   pending,
   resendAt,
   onResent,
   onBack,
   onVerified,
-  onResetCodeOk,
 }: {
-  purpose: "signup" | "reset"
   email: string
   pending: PendingCode | null
   /** Epoch ms from which "Resend code" may be used. */
@@ -40,7 +35,6 @@ export function CodeView({
   onResent: (seconds: number) => void
   onBack: () => void
   onVerified: (user: StoredUser) => void
-  onResetCodeOk: () => void
 }) {
   const t = useTranslations("auth")
   const tt = useTranslations("toasts")
@@ -58,12 +52,8 @@ export function CodeView({
   }, [seconds, resendAt])
 
   const verify = useMutation({
-    mutationFn: async (): Promise<StoredUser | null> => {
-      if (purpose === "signup") return verifyEmail(pending ?? { email, resendAfterSeconds: 0 }, code)
-      await checkResetCode(code)
-      return null
-    },
-    onSuccess: (user) => (user ? onVerified(user) : onResetCodeOk()),
+    mutationFn: (): Promise<StoredUser> => verifyEmail(pending ?? { email, resendAfterSeconds: 0 }, code),
+    onSuccess: (user) => onVerified(user),
     // Keep the typed code (shown red) and the focus in the code field so it can be edited.
     onError: (e) => {
       const messages: Record<string, string> = {
@@ -78,7 +68,7 @@ export function CodeView({
   })
 
   const resend = useMutation({
-    mutationFn: () => (purpose === "signup" ? resendCode(email) : requestPasswordReset(email).then(() => undefined)),
+    mutationFn: () => resendCode(email),
     onSuccess: () => {
       setSeconds(RESEND_SECONDS)
       onResent(RESEND_SECONDS)
@@ -103,7 +93,7 @@ export function CodeView({
       <BackButton onClick={onBack}>{t("changeEmail")}</BackButton>
       <AuthHead
         icon={<MailIcon className="size-5" />}
-        title={purpose === "signup" ? t("verifyTitle") : t("resetCodeTitle")}
+        title={t("verifyTitle")}
         sub={
           <>
             {t("verifySub")} <strong className="font-semibold break-all text-foreground">{email}</strong>
@@ -161,7 +151,7 @@ export function CodeView({
             <span role="alert">{error}</span>
           </FieldError>
         ) : null}
-        <SubmitButton loading={verify.isPending}>{purpose === "signup" ? t("verify") : t("resetContinue")}</SubmitButton>
+        <SubmitButton loading={verify.isPending}>{t("verify")}</SubmitButton>
       </form>
 
       <p className="flex flex-wrap items-center justify-center gap-1.5 text-[13px] leading-[18px]">
@@ -171,7 +161,7 @@ export function CodeView({
         </button>
       </p>
 
-      <AuthNote>{DEMO_MODE ? `${t("spam")} · ${t("demoCode", { code: demoData.emailCode })}` : t("spam")}</AuthNote>
+      <AuthNote>{t("spam")}</AuthNote>
     </div>
   )
 }

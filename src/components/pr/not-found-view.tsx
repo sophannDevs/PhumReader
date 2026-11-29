@@ -11,9 +11,8 @@ import { toast } from "sonner"
 import { ErrorCards, ErrorHelp, ErrorHero, errorActions, errorLinkButton } from "@/components/pr/error-page"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { getSeries, type Series } from "@/data"
+import type { Series } from "@/data"
 import { Link, useRouter } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { useLocalize } from "@/lib/localize"
 import { parseCount } from "@/lib/format"
 import { useRankings } from "@/lib/queries"
@@ -97,7 +96,7 @@ export function NotFoundView() {
   const words = useMemo(() => pathWords(address), [address])
   const suggest = useMemo(() => {
     if (!words.length) return undefined
-    return closestSeries(words, DEMO_MODE ? getSeries() : popular)
+    return closestSeries(words, popular)
   }, [words, popular])
 
   const cards = popular.filter((s) => s.id !== suggest?.id).slice(0, 6)

@@ -160,11 +160,12 @@ Supabase rules:
   Staging and production use the Pro plan with point-in-time recovery (P7-03).
 - The database password lives only in `backend/.env` (git-ignored) and in each platform's secret store.
 
-## Demo mode
+## No demo mode
 
-`NEXT_PUBLIC_DEMO=1` keeps the frontend on `src/lib/demo-api.ts` and the persisted zustand store until P5-07.
-P5-07 replaces the mocks page by page and removes them (the plan's acceptance: no mock imports remain, grep check
-in CI). From then on the states are tested with MSW (P6-02) and the key flows on staging (P6-03).
+The demo mode is removed: there is no `NEXT_PUBLIC_DEMO` flag, no `src/lib/demo-api.ts` and no `?demo=` URL flags.
+The website always uses the real API. The empty, error and slow states of the data pages are tested with Vitest and
+MSW (`npm test`). The key flows run against the real API (`npm run test:e2e`, and `npm run test:e2e:flows` for the
+three devices).
 
 ## Commands
 

@@ -20,7 +20,6 @@ import { demoData, getSeries, getSeriesById, seriesByGenre, type Genre } from "@
 import { usePathname, useRouter } from "@/i18n/navigation"
 import type { Locale } from "@/i18n/routing"
 import { patchSettings } from "@/lib/api/account"
-import { DEMO_MODE } from "@/lib/api/config"
 import { putSubscription } from "@/lib/api/me"
 import { firstName, parseCount } from "@/lib/format"
 import { useLocalize } from "@/lib/localize"
@@ -108,7 +107,7 @@ export function WelcomeFlow() {
   function pickLang(next: Locale) {
     if (next === locale) return
     useAppStore.getState().setLang(next)
-    if (!DEMO_MODE && user) void patchSettings({ language: next }).catch(() => undefined)
+    if (user) void patchSettings({ language: next }).catch(() => undefined)
     router.replace(pathname, { locale: next })
   }
 
@@ -158,7 +157,7 @@ export function WelcomeFlow() {
     // Real mode saves it to the account (New episodes push); a failure keeps the reader's other choices.
     if (state.alerts) void saveAlertPrefs(queryClient, user?.email, { update: [true, store.notifPrefs.update[1]] }).catch(() => undefined)
     const added = state.subs.filter((id) => !store.subscriptions.includes(id))
-    if (DEMO_MODE || !user) {
+    if (!user) {
       store.setSubscriptions([...added, ...store.subscriptions])
     } else if (added.length) {
       // The API keeps subscriptions; the reader can retry from the series page if one fails.

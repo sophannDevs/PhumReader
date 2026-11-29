@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { toast } from "sonner"
 import { useTranslations } from "@/i18n/translations"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as help from "@/lib/api/help"
 import { meKeys } from "@/lib/api/keys"
 import { useAccountEmail } from "@/lib/me"
@@ -21,7 +20,7 @@ export function useHelpVotes() {
   const qc = useQueryClient()
   const email = useAccountEmail()
   const [local, setLocal] = useState<Record<number, Vote>>({})
-  const onAccount = !DEMO_MODE && !!email
+  const onAccount = !!email
   const key = meKeys.helpVotes(email ?? "")
   const saved = useQuery({ queryKey: key, queryFn: help.fetchVotes, enabled: onAccount, staleTime: Infinity })
   const save = useMutation({ mutationFn: (v: { article: number; helpful: boolean }) => help.putVote(v.article, v.helpful) })

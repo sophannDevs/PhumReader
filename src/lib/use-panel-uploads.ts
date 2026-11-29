@@ -202,24 +202,3 @@ export function usePanelUploads(initial: PanelItem[] = [], options: { upload?: P
 
 export type PanelUploads = ReturnType<typeof usePanelUploads>
 
-/** Demo mode: a simulated upload (the prototype's progress ticks: +22% every 400 ms). */
-export const demoPanelUpload: PanelUploader = (_file, { onProgress, signal }) =>
-  new Promise((resolve, reject) => {
-    let percent = 0
-    const timer = setInterval(() => {
-      percent = Math.min(100, percent + 22)
-      onProgress(percent)
-      if (percent >= 100) {
-        clearInterval(timer)
-        resolve({ id: `demo-${++counter}` })
-      }
-    }, 400)
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearInterval(timer)
-        reject(new UploadError("upload_cancelled"))
-      },
-      { once: true }
-    )
-  })

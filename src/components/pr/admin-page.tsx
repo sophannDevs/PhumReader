@@ -1,6 +1,5 @@
 "use client";
 
-import { InfoIcon } from "@/components/animate-ui/icons/info"
 import { useLocale } from "next-intl";
 import { useTranslations } from "@/i18n/translations";
 import { useState } from "react";
@@ -23,10 +22,8 @@ import { StatCard } from "@/components/pr/patterns";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@/i18n/navigation";
-import { DEMO_MODE } from "@/lib/api/config";
 import type { AuditEntry } from "@/lib/api/admin";
 import {
-  ADMIN_TODAY,
   fromApiReport,
   priorityOf,
   sortReports,
@@ -38,7 +35,6 @@ import {
   type QueueReport,
 } from "@/lib/admin";
 import { formatShortDate, ictDate, weekdayOf } from "@/lib/format";
-import { useAppStore, useUser } from "@/lib/store";
 
 type Line = { text: string; meta: string; at: number };
 
@@ -51,48 +47,38 @@ const SERIES_AUDIT = new Map<string, "approve" | "changes" | "reject">([
 
 /**
  * /admin (spec §22 Overview, screens 22-admin-overview): "Today" with the targets, four counts that open each queue,
- * "Waiting longest" and recent decisions. Demo: the V2.1 queues and the decision log; real mode: the API's series
- * review queue (its count and oldest submission), open reports, open refund requests and "Paid but no coins" payments
- * (the overview's counts, without the ones decided here), and the audit log for recent decisions (series decisions made
- * here reach it once their Undo window closes). Real mode never loads the demo data.
+ * "Waiting longest" and recent decisions. The API's series review queue (its count and oldest submission), open
+ * reports, open refund requests and "Paid but no coins" payments (the overview's counts, without the ones decided
+ * here), and the audit log for recent decisions (series decisions made here reach it once their Undo window closes).
  */
 export function AdminPage() {
   const t = useTranslations("admin");
   const td = useTranslations("data");
   const locale = useLocale();
-  const user = useUser();
   const [now] = useState(() => Date.now());
   const queues = useAdminQueues();
   const overview = useOverview();
-  const realReports = useReports(DEMO_MODE ? undefined : "open");
+  const realReports = useReports("open");
   const payments = usePaymentCounts();
   const audit = useAudit(undefined);
-  const decisions = useAppStore((s) => s.adminLog);
   const age = useAge();
   const when = useDecisionTime();
   const reasonLabel = useReasonLabel();
   const text = useReportText();
 
-  const todayIso = DEMO_MODE ? ADMIN_TODAY : ictDate(now);
+  const todayIso = ictDate(now);
   const dateLabel = `${td(`dayFull.${weekdayOf(todayIso)}`)}${locale === "km" ? " " : ", "}${formatShortDate(todayIso, locale)}`;
 
-  // `queues.query` is the demo data's load: real mode never runs it (it stays pending), so it counts in demo mode only.
-  // Real mode: the payment counts come with the overview (B2), so they don't hold the page back.
-  const loading = DEMO_MODE
-    ? queues.query.isPending
-    : overview.isPending || queues.seriesQuery.isPending;
-  const failed = DEMO_MODE
-    ? queues.query.isError
-    : overview.isError || queues.seriesQuery.isError;
+  // The payment counts come with the overview (B2), so they don't hold the page back.
+  const loading = overview.isPending || queues.seriesQuery.isPending;
+  const failed = overview.isError || queues.seriesQuery.isError;
 
   const series = queues.series;
-  const reports: QueueReport[] = DEMO_MODE
-    ? queues.reports
-    : sortReports(realReports.items.map((r) => fromApiReport(r, now)));
+  const reports: QueueReport[] = sortReports(realReports.items.map((r) => fromApiReport(r, now)));
   const urgent = reports.filter((r) => priorityOf(r.reason) === "urgent").length;
   const oldest = queues.oldestHours;
   const seriesWaiting = queues.seriesTotal ?? series.length;
-  const stuckLeft = DEMO_MODE ? queues.stuck.filter((s) => !s.done).length : payments.stuckLeft;
+  const stuckLeft = payments.stuckLeft;
 
   const head = <AdminHead title={t("today")} line={t("todayLine", { date: dateLabel })} />;
   if (loading) {
@@ -117,10 +103,6 @@ export function AdminPage() {
         {head}
         <AdminError
           onRetry={() => {
-            if (DEMO_MODE) {
-              void queues.query.refetch();
-              return;
-            }
             void overview.refetch();
             queues.seriesQuery.refetch();
             payments.refetch();
@@ -131,38 +113,7 @@ export function AdminPage() {
   }
 
   const light = (s: string) => <span className="font-normal">{s}</span>;
-  const kpis = DEMO_MODE
-    ? [
-        {
-          label: t("kpi_series"),
-          value: series.length,
-          change: series.length ? t("kpi_oldest", { age: age(oldest) }) : t("kpi_allDone"),
-          tone: "muted" as const,
-          href: "/admin/series",
-        },
-        {
-          label: t("kpi_reports"),
-          value: reports.length,
-          change: t("kpi_urgent", { count: urgent }),
-          tone: urgent ? ("down" as const) : ("muted" as const),
-          href: "/admin/reports",
-        },
-        {
-          label: t("kpi_refunds"),
-          value: queues.refunds.length,
-          change: t("kpi_refundTarget"),
-          tone: "muted" as const,
-          href: "/admin/payments",
-        },
-        {
-          label: t("kpi_stuck"),
-          value: stuckLeft,
-          change: stuckLeft ? t("kpi_fixToday") : t("kpi_allDone"),
-          tone: stuckLeft ? ("down" as const) : ("muted" as const),
-          href: "/admin/payments",
-        },
-      ]
-    : [
+  const kpis = [
         {
           label: t("kpi_series"),
           value: seriesWaiting,
@@ -217,22 +168,9 @@ export function AdminPage() {
     })),
   ];
 
-  // Recent decisions: demo – the ones made here (newest first), then the demo team's; real mode – the audit log, which
-  // has every decision made through the API (series reviews included).
+  // Recent decisions: the audit log, which has every decision made through the API (series reviews included).
   const realToday = ictDate(now);
-  const own: Line[] = (DEMO_MODE ? decisions : [])
-    .map((d) => ({
-      text: t(`log_${d.action}` as "log_approve", { label: d.label }),
-      meta: t("decisionMeta", { name: user?.name ?? "", time: when(d.at, realToday) }),
-      at: d.at,
-    }));
-  const others: Line[] = DEMO_MODE
-    ? queues.log.map((l) => ({
-        text: t(l.key as "demoLog_1"),
-        meta: t("decisionMeta", { name: l.name, time: when(l.at, ADMIN_TODAY) }),
-        at: l.at,
-      }))
-    : audit.items.slice(0, 6).map((e: AuditEntry) => {
+  const lines: Line[] = audit.items.slice(0, 6).map((e: AuditEntry) => {
         const at = Date.parse(e.createdAt);
         const k = `audit_${e.action.replace(".", "_")}`;
         // A series review names the series, like the decisions made here: "Approved “Lantern Ferry”".
@@ -248,8 +186,9 @@ export function AdminPage() {
           meta: t("decisionMeta", { name: e.actorName ?? "–", time: when(at, realToday) }),
           at,
         };
-      });
-  const lines = DEMO_MODE ? [...own, ...others].slice(0, 4) : [...own, ...others].sort((a, b) => b.at - a.at).slice(0, 4);
+      })
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 4);
 
   return (
     <>
@@ -326,15 +265,8 @@ export function AdminV1Page({ section }: { section: keyof typeof V1 }) {
   const page = V1[section];
   return (
     <>
-      <AdminHead title={t(page.title as "nav_users")} line={DEMO_MODE ? undefined : t("v1Note")} />
-      {DEMO_MODE ? (
-        <div className="flex items-start gap-3 rounded-card border bg-card p-4 text-[13px] leading-[18px] text-muted-foreground shadow-xs">
-          <InfoIcon className="mt-px size-4 shrink-0" aria-hidden />
-          <p>{t("v1DemoNote")}</p>
-        </div>
-      ) : (
-        page.body()
-      )}
+      <AdminHead title={t(page.title as "nav_users")} line={t("v1Note")} />
+      page.body()
     </>
   );
 }

@@ -62,7 +62,6 @@
   "downloadToast": "The receipt PDF downloads here once the payment provider is connected.",
   "getHelp": "Get help with this order",
   "askRefund": "Ask for a refund",
-  "refundMsg": "I’d like a refund of the {count} unused coins from order {id}.",
   "refundLine": "You can ask for a refund of the {count} unused coins within [REFUND WINDOW] days.",
   "noRefundLine": "All coins from this order are spent, so it can’t be refunded.",
   "refundPolicy": "Coins and refunds policy",

@@ -3,15 +3,13 @@
 import { Command as CommandPrimitive } from "cmdk"
 import { SearchIcon } from "@/components/animate-ui/icons/search"
 import Image from "next/image"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { useTranslations } from "@/i18n/translations"
 import { Badge } from "@/components/ui/badge"
 import { CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { getSeries } from "@/data"
 import type { Series } from "@/data/types"
 import { useRouter } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { useSearchSeries } from "@/lib/queries"
 import { seriesHref } from "@/lib/routes"
 import { useRestoreFocus } from "@/lib/use-restore-focus"
@@ -19,23 +17,13 @@ import { useLocalize } from "@/lib/localize"
 
 const MAX_RESULTS = 8
 const POPULAR_COUNT = 6
-/** Real API: ask once typing pauses this long. */
+/** Ask once typing pauses this long. */
 const DEBOUNCE_MS = 250
 const SEE_ALL = "see-all"
 
-/** Demo: the demo catalogue, filtered as you type. */
-function filterSeries(query: string): Series[] {
-  const q = query.trim().toLowerCase()
-  if (!q) return getSeries().slice(0, POPULAR_COUNT)
-  return getSeries()
-    .filter((s) => [s.title, s.creator, s.genre].some((field) => field.toLowerCase().includes(q)))
-    .slice(0, MAX_RESULTS)
-}
-
 /**
  * ⌘K search dialog: "Popular now" when empty, "Series" results while typing.
- * Demo: the demo catalogue. Real API: GET /search (the most viewed series for an empty query), asked 250 ms after
- * typing stops; the last results stay while the next ones load.
+ * GET /search (the most viewed series for an empty query), asked 250 ms after typing stops; the last results stay while the next ones load.
  */
 export function SearchCommand({
   open,
@@ -50,20 +38,18 @@ export function SearchCommand({
   const router = useRouter()
   const restoreFocus = useRestoreFocus()
   const [query, setQuery] = useState("")
-  // Real API: the text the request uses, a moment after typing stops.
+  // The text the request uses, a moment after typing stops.
   const [asked, setAsked] = useState("")
   const typed = query.trim()
   useEffect(() => {
-    if (DEMO_MODE) return
     const id = setTimeout(() => setAsked(typed), DEBOUNCE_MS)
     return () => clearTimeout(id)
   }, [typed])
-  const search = useSearchSeries(asked, asked ? MAX_RESULTS : POPULAR_COUNT, { enabled: !DEMO_MODE && open, keepPrevious: true })
-  const demoResults = useMemo(() => (DEMO_MODE ? filterSeries(query) : []), [query])
-  const results = DEMO_MODE ? demoResults : (search.data ?? [])
-  // Real API: waiting for the pause or the answer, with nothing to show yet.
-  const loading = !DEMO_MODE && results.length === 0 && !search.isError && (asked !== typed || search.isFetching || search.isPending)
-  const failed = !DEMO_MODE && search.isError && !loading
+  const search = useSearchSeries(asked, asked ? MAX_RESULTS : POPULAR_COUNT, { enabled: open, keepPrevious: true })
+  const results = search.data ?? []
+  // Waiting for the pause or the answer, with nothing to show yet.
+  const loading = results.length === 0 && !search.isError && (asked !== typed || search.isFetching || search.isPending)
+  const failed = search.isError && !loading
   // The highlighted row. Results arrive after the pause, so the row cmdk picked for the old list may be gone: then the
   // first result is highlighted, and Enter works without an arrow key first.
   const [picked, setPicked] = useState("")
@@ -120,13 +106,11 @@ export function SearchCommand({
               {t("esc")}
             </kbd>
           </div>
-          {/* Real API: "Searching…" and the failure are announced from here, outside the list of results (a listbox
+          {/* "Searching…" and the failure are announced from here, outside the list of results (a listbox
               may hold options only). The polite region stays mounted so screen readers hear each change. */}
-          {DEMO_MODE ? null : (
-            <div role="status" aria-live="polite" className={loading ? "px-4 py-8 text-muted-foreground" : undefined}>
-              {loading ? t("searching") : null}
-            </div>
-          )}
+          <div role="status" aria-live="polite" className={loading ? "px-4 py-8 text-muted-foreground" : undefined}>
+            {loading ? t("searching") : null}
+          </div>
           {failed ? (
             <div role="alert" className="px-4 py-8 text-muted-foreground">
               {t("errorTitle")}

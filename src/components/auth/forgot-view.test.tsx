@@ -38,8 +38,7 @@ describe("ForgotView", () => {
     )
     const { user, onSent } = setup()
     await send(user, " reader@example.com ")
-    // Real API: a link, not a code (withCode is false).
-    await waitFor(() => expect(onSent).toHaveBeenCalledWith("reader@example.com", false))
+    await waitFor(() => expect(onSent).toHaveBeenCalledWith("reader@example.com"))
     expect(body).toEqual({ email: "reader@example.com" })
   })
 

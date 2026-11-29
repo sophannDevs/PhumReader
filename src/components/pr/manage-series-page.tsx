@@ -1,6 +1,6 @@
 "use client"
 
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { SearchXIcon } from "@/components/animate-ui/icons/search-x"
 import { CircleAlertIcon as AlertCircleIcon } from "@/components/animate-ui/icons/circle-alert"
 import { ArrowUpDownIcon } from "@/components/animate-ui/icons/arrow-up-down"
@@ -14,7 +14,7 @@ import { useLocale } from "next-intl"
 import { useTranslations } from "@/i18n/translations"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
-import { CreatorNav, useOwnHandle } from "@/components/layout/creator-nav"
+import { CreatorNav } from "@/components/layout/creator-nav"
 import { LineTabs } from "@/components/pr/browse-kit"
 import { CreatorGate } from "@/components/pr/creator-gate"
 import { NativeSelect } from "@/components/pr/settings-ui"
@@ -40,10 +40,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
-import type { Genre, Weekday } from "@/data"
+import type { Weekday } from "@/data"
 import { Link, useRouter } from "@/i18n/navigation"
 import { ApiError } from "@/lib/api/client"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as api from "@/lib/api/creator"
 import { errorCode } from "@/lib/api/errors"
 import { uploadImage } from "@/lib/api/uploads"
@@ -51,30 +50,22 @@ import { creatorKeys, useMyEpisodes, useMySeries, useSeriesEdit } from "@/lib/cr
 import {
   BREAK_NOTE_MAX,
   DEFAULT_HOUR,
-  FAST_PASS_AHEAD,
   FAST_PASS_COINS,
   GENRES,
   SUMMARY_MAX,
   SUMMARY_MIN,
   TITLE_MAX,
   TITLE_MIN,
-  demoEpisodes,
   hasContactDetails,
   ictAt,
   isReviewItem,
-  nextSampleCover,
   sortDays,
-  submittedOn,
-  submittedSummary,
   type StudioEpisode,
   type StudioGenre,
 } from "@/lib/creator-studio"
-import { withDemo } from "@/lib/demo-api"
-import { addDays, formatCount, formatShortDate, ictDate, today } from "@/lib/format"
+import { addDays, formatCount, formatShortDate, ictDate } from "@/lib/format"
 import { useLocalize } from "@/lib/localize"
-import { useDemoFlag } from "@/lib/queries"
 import { genreFromSlug, genreSlug } from "@/lib/routes"
-import { useAppStore } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 
@@ -82,11 +73,6 @@ import { Effect } from "@animate-ui/react/primitives/effects/effect"
  * Manage series (spec §21, prototype Manage/): header with the cover, status, "View as reader" and Upload; the reviewer's
  * changes with Fix / Mark fixed and Resubmit; tabs (in the address as ?tab=episodes|details|fast-pass|settings) for the
  * episode list (filters, sort, Show more, edit, hide, delete drafts), series details, Fast Pass and settings.
- * - Demo: the series is one of the store's `myWorks` with a generated episode list (`demoEpisodes`); the changes come
- *   from `reviewNotes[id]` (admin "Request changes": keys, translated here), else the two automatic-check items of the
- *   demo review. Resubmit sets the status back to "review" (the admin queue lists it again). Mark fixed, episode edits,
- *   the story status, the break message, more than one update day, Fast Pass, comments and hiding the series last for
- *   the visit.
  * - Real API: GET/PUT /creator/series/{id}, the episode list, PUT …/episodes/{n} (title, release slot) and DELETE for
  *   drafts; hiding the series unpublishes it. The status is the series' visibility; the reviewer's changes, note and
  *   submission date come from its `review` (V21-01): Mark fixed / Undo call PUT / DELETE …/review/items/{item} and
@@ -116,14 +102,14 @@ type Model = {
   days: Weekday[]
   summary: string
   run: Run
-  /** The "On break" message (real API; "" in demo mode) */
+  /** The "On break" message ("" when the series is not on break) */
   breakMessage: string
   fastPass: FastPass
   /** The series' comments switch */
   comments: boolean
   subs: string
   views: string
-  /** "View as reader": the public series page, or the creator's profile in demo mode */
+  /** "View as reader": the public series page */
   readerHref: string
   episodes: StudioEpisode[]
   /** The reviewer's requested changes (keys; an older demo save keeps the label) and note, while changes are requested */
@@ -137,16 +123,16 @@ type Actions = {
   saveEpisode: (n: number, title: string, at: number | null) => Promise<void>
   deleteDraft: (n: number) => Promise<void>
   hideEpisode: (n: number, hide: boolean) => Promise<void>
-  /** The series-wide Fast Pass (demo: for the visit) */
+  /** The series-wide Fast Pass */
   saveFastPass: (fp: FastPass) => Promise<void>
-  /** The series' comments switch (demo: for the visit) */
+  /** The series' comments switch */
   saveComments: (on: boolean) => Promise<void>
   setVisible: (visible: boolean) => Promise<void>
   deleteSeries: () => Promise<void>
-  /** Mark a requested change fixed or not fixed (demo: for the visit) */
+  /** Mark a requested change fixed or not fixed */
   markFixed: (item: string, fixed: boolean) => Promise<void>
   resubmit: () => Promise<void>
-  /** Uploads a new cover: demo picks a sample; real mode asks for a file first (null = cancelled) */
+  /** Picks and uploads a new cover (null = cancelled) */
   pickCover: (current: string) => Promise<{ url: string; uploadId: string | null } | null>
 }
 
@@ -160,7 +146,7 @@ export function ManageSeriesPage({ id }: { id: string }) {
   return (
     <CreatorGate title={t("pageTitle")}>
       <CreatorNav active="dashboard" />
-      {DEMO_MODE ? <DemoManage id={id} /> : <RealManage id={id} />}
+      <RealManage id={id} />
     </CreatorGate>
   )
 }
@@ -209,72 +195,6 @@ function Problem({ missing, onRetry }: { missing?: boolean; onRetry?: () => void
       />
     </div>
   )
-}
-
-function DemoManage({ id }: { id: string }) {
-  const t = useTranslations("manage")
-  const router = useRouter()
-  const flag = useDemoFlag()
-  const handle = useOwnHandle()
-  const work = useAppStore((s) => s.myWorks.find((w) => w.id === id))
-  const review = useAppStore((s) => s.reviewNotes[id] ?? null)
-  const query = useQuery({ queryKey: creatorKeys.manageDemo(id, flag), queryFn: () => withDemo(() => true, { empty: () => false }) })
-  if (query.isPending) return <ManageSkeleton />
-  if (query.isError) return <Problem onRetry={() => void query.refetch()} />
-  if (!work) return <Problem missing />
-
-  const changes = work.status === "changes"
-  const model: Model = {
-    id: work.id,
-    title: work.title,
-    cover: work.cover,
-    format: work.format,
-    genre: work.genre,
-    status: work.status,
-    days: [work.day],
-    summary: changes ? submittedSummary(work) : work.summary,
-    run: "ongoing",
-    breakMessage: "",
-    fastPass: { on: work.status === "published", n: FAST_PASS_AHEAD },
-    comments: true,
-    subs: work.subs,
-    views: work.views,
-    readerHref: handle ? `/creators/${handle}` : "/creator",
-    episodes: query.data ? demoEpisodes(work, today) : [],
-    review: review ? { items: review.items.map((item) => ({ item, fixed: false })), note: review.note } : null,
-    submitted: submittedOn(work.id),
-  }
-  const store = () => useAppStore.getState()
-  const current = () => store().myWorks.find((w) => w.id === id) ?? work
-  const actions: Actions = {
-    saveDetails: async (d) => {
-      await withDemo(() => null)
-      store().upsertWork({ ...current(), title: d.title.trim(), summary: d.summary.trim(), genre: d.genre as Genre, cover: d.cover, day: sortDays(d.days)[0] ?? current().day })
-    },
-    saveEpisode: async () => void (await withDemo(() => null)),
-    deleteDraft: async () => void (await withDemo(() => null)),
-    hideEpisode: async () => void (await withDemo(() => null)),
-    saveFastPass: async () => undefined,
-    saveComments: async () => undefined,
-    setVisible: async () => void (await withDemo(() => null)),
-    deleteSeries: async () => {
-      await withDemo(() => null)
-      const s = store()
-      useAppStore.setState({ myWorks: s.myWorks.filter((w) => w.id !== id) })
-      s.setReviewNote(id, null)
-      if (s.draftSeries?.[id]) {
-        const rest = { ...s.draftSeries }
-        delete rest[id]
-        s.setDraftSeries(Object.keys(rest).length ? rest : null)
-      }
-      toast.success(t("seriesDeleted"))
-      router.push("/creator")
-    },
-    markFixed: async () => undefined,
-    resubmit: async () => store().setWorkStatus(id, "review"),
-    pickCover: async (cur) => ({ url: nextSampleCover(cur, 6), uploadId: null }),
-  }
-  return <ManageView key={`${id}:${!!query.data}`} model={model} actions={actions} />
 }
 
 function RealManage({ id }: { id: string }) {
@@ -522,7 +442,7 @@ function ManageView({ model, actions }: { model: Model; actions: Actions }) {
   const [savingDetails, setSavingDetails] = useState(false)
   const [coverBusy, setCoverBusy] = useState(false)
   const [coverError, setCoverError] = useState<string | null>(null)
-  // Demo review: the cover counts as fixed once a new one is saved.
+  // A new cover counts as fixed once it is saved.
   const [coverFixed, setCoverFixed] = useState(model.status !== "changes")
   const [manualFixed, setManualFixed] = useState<Record<number, boolean>>(() =>
     Object.fromEntries((model.review?.items ?? []).map((x, i) => [i, x.fixed]))
@@ -662,7 +582,7 @@ function ManageView({ model, actions }: { model: Model; actions: Actions }) {
       const next = await actions.pickCover(f.cover)
       if (next) {
         setF((x) => ({ ...x, cover: next.url, coverUploadId: next.uploadId }))
-        if (DEMO_MODE) toast.success(t("coverSample"))
+
       }
     } catch (e) {
       setCoverError(e instanceof Error ? e.message : tf("uploadError_upload_failed"))
@@ -686,7 +606,7 @@ function ManageView({ model, actions }: { model: Model; actions: Actions }) {
         toast.success(t("episodeSaved", { unit, n: dialog.ep.n }))
       } else if (dialog.kind === "hide") {
         await actions.hideEpisode(dialog.ep.n, true)
-        setEps((all) => all.map((x) => (x.n === dialog.ep.n ? { ...x, state: "hidden", hiddenSince: DEMO_MODE ? today : ictDate(Date.now()) } : x)))
+        setEps((all) => all.map((x) => (x.n === dialog.ep.n ? { ...x, state: "hidden", hiddenSince: ictDate(Date.now()) } : x)))
         toast.success(t("episodeHidden", { unit, n: dialog.ep.n }))
       } else if (dialog.kind === "delete") {
         await actions.deleteDraft(dialog.ep.n)
@@ -801,7 +721,7 @@ function ManageView({ model, actions }: { model: Model; actions: Actions }) {
             alt=""
             width={168}
             height={224}
-            unoptimized={!DEMO_MODE}
+            unoptimized
             className="aspect-[3/4] w-[84px] shrink-0 rounded-[10px] border object-cover max-md:w-16"
           />
         ) : (
@@ -966,7 +886,7 @@ function ManageView({ model, actions }: { model: Model; actions: Actions }) {
                     return (
                       <li key={e.n} className="flex items-center gap-3.5 bg-background px-3.5 py-2.5 not-first:border-t max-md:flex-wrap max-md:gap-3 max-md:px-3">
                         {e.thumb ? (
-                          <Image src={e.thumb} alt="" width={96} height={96} unoptimized={!DEMO_MODE} className={cn("size-12 shrink-0 rounded-lg object-cover", isHidden && "opacity-50")} />
+                          <Image src={e.thumb} alt="" width={96} height={96} unoptimized className={cn("size-12 shrink-0 rounded-lg object-cover", isHidden && "opacity-50")} />
                         ) : (
                           <span aria-hidden className="size-12 shrink-0 rounded-lg bg-muted" />
                         )}
@@ -1134,7 +1054,7 @@ function ManageView({ model, actions }: { model: Model; actions: Actions }) {
                           alt={t("currentCover")}
                           width={192}
                           height={256}
-                          unoptimized={!DEMO_MODE}
+                          unoptimized
                           className={cn("aspect-[3/4] w-24 rounded-[10px] border object-cover", !coverFixed && f.cover === saved.cover && "outline-2 outline-offset-2 outline-destructive")}
                         />
                       ) : (

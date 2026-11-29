@@ -1,7 +1,7 @@
 "use client"
 
 import { AnimateIcon } from "@animate-ui/react/icons"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 import { CircleAlertIcon as AlertCircleIcon } from "@/components/animate-ui/icons/circle-alert"
 import { ArrowDownIcon } from "@/components/animate-ui/icons/arrow-down"
 import { ArrowUpIcon } from "@/components/animate-ui/icons/arrow-up"
@@ -44,14 +44,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import type { Weekday } from "@/data"
 import { Link, useRouter } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as api from "@/lib/api/creator"
 import { errorCode, fieldErrors } from "@/lib/api/errors"
 import { creatorKeys, useEpisodeEdit, useMyEpisodes, useMySeries, useSeriesEdit } from "@/lib/creator"
 import {
   DEFAULT_HOUR,
   FAST_PASS_COINS,
-  FREE_AFTER_DAYS,
+
   MIN_WORDS,
   NOTE_MAX,
   PANEL_MAX_WIDTH,
@@ -59,15 +58,14 @@ import {
   TITLE_MAX,
   TITLE_MIN,
   countWords,
-  demoEpisodes,
+
   ictAt,
   onOrAfter,
 } from "@/lib/creator-studio"
-import { withDemo } from "@/lib/demo-api"
-import { addDays, ictDate, today } from "@/lib/format"
-import { useDemoFlag } from "@/lib/queries"
-import { useAppStore } from "@/lib/store"
-import { MAX_PANELS, canRetry, demoPanelUpload, usePanelUploads, type PanelItem } from "@/lib/use-panel-uploads"
+
+import { addDays, ictDate } from "@/lib/format"
+
+import { MAX_PANELS, canRetry, usePanelUploads, type PanelItem } from "@/lib/use-panel-uploads"
 import { cn } from "@/lib/utils"
 import { buildEpisodeOverlay, hasContent, STRIP_WIDTH, type OverlayMeta } from "@/lib/webtoon-overlay"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
@@ -114,8 +112,6 @@ type EditData = {
 }
 type Done = { n: number; mode: "now" | "scheduled" | "saved"; at: number | null }
 
-const SAMPLE_BYTES = 1.6 * 1024 * 1024
-
 export function UploadEpisodePage() {
   const t = useTranslations("episodeForm")
   return (
@@ -127,22 +123,7 @@ export function UploadEpisodePage() {
 }
 
 function useUploadSeries() {
-  const flag = useDemoFlag()
-  const works = useAppStore((s) => s.myWorks)
-  const demo = useQuery({
-    queryKey: creatorKeys.uploadDemo(flag),
-    queryFn: () => withDemo(() => true, { empty: () => false }),
-    enabled: DEMO_MODE,
-  })
-  const real = useMySeries({ q: "", visibility: "" }, !DEMO_MODE)
-  if (DEMO_MODE) {
-    const list: UploadSeries[] = demo.data
-      ? works
-          .filter((w) => w.status !== "draft")
-          .map((w) => ({ id: w.id, title: w.title, format: w.format, days: [w.day], inReview: w.status === "review" || w.status === "changes", draft: false }))
-      : []
-    return { list, pending: demo.isPending, error: demo.isError, retry: () => void demo.refetch() }
-  }
+  const real = useMySeries({ q: "", visibility: "" }, true)
   const list: UploadSeries[] = (real.data ?? [])
     .filter((r) => r.visibility !== "hidden")
     .map((r) => ({
@@ -229,7 +210,6 @@ const FALLBACK_DEFAULTS: Defaults = { hour: DEFAULT_HOUR, fastPass: api.DEFAULT_
  */
 function useDefaults(seriesId: string): Defaults | null {
   const edit = useSeriesEdit(seriesId)
-  if (DEMO_MODE) return FALLBACK_DEFAULTS
   if (edit.isPending) return null
   if (!edit.data) return FALLBACK_DEFAULTS
   return {
@@ -241,10 +221,9 @@ function useDefaults(seriesId: string): Defaults | null {
 
 /** The next number: the demo work's count + 1, or after the highest of the series' episodes (real API). */
 function NewEpisode({ series, options, onSeries }: { series: UploadSeries; options: UploadSeries[]; onSeries: (id: string) => void }) {
-  const eps = useAppStore((s) => s.myWorks.find((w) => w.id === series.id)?.eps ?? 0)
-  const real = useMyEpisodes(series.id, !DEMO_MODE)
+  const real = useMyEpisodes(series.id, true)
   const defaults = useDefaults(series.id)
-  const last = DEMO_MODE ? eps : real.data ? Math.max(0, ...real.data.map((e) => e.number)) : null
+  const last = real.data ? Math.max(0, ...real.data.map((e) => e.number)) : null
   if (!defaults) return <UploadSkeleton />
   return <UploadForm series={series} options={options} onSeries={onSeries} prev={last} defaults={defaults} />
 }
@@ -253,32 +232,10 @@ function NewEpisode({ series, options, onSeries }: { series: UploadSeries; optio
 function EditLoader({ series, n }: { series: UploadSeries; n: number }) {
   const t = useTranslations("episodeForm")
   const ts = useTranslations("states")
-  const work = useAppStore((s) => s.myWorks.find((w) => w.id === series.id))
   const real = useEpisodeEdit(series.id, n)
   const defaults = useDefaults(series.id)
   let data: EditData | null | undefined
-  if (DEMO_MODE) {
-    const ep = work ? demoEpisodes(work, today).find((e) => e.n === n) : undefined
-    data = ep
-      ? {
-          n,
-          title: ep.title,
-          live: ep.state === "published" || ep.state === "fastpass" || ep.state === "hidden",
-          scheduledAt: ep.at ?? null,
-          panels:
-            series.format === "comic" && ep.thumb
-              ? [{ key: `saved-${n}`, name: `ep${n}_01.jpg`, bytes: SAMPLE_BYTES, preview: ep.thumb, status: "done", progress: 100, uploadId: `demo-saved-${n}`, width: 800, height: 2400 }]
-              : [],
-          text: "",
-          fastPass: ep.state === "fastpass" || ep.state === "scheduled",
-          priceCoins: null,
-          freeAfterDays: null,
-          comments: true,
-          note: "",
-          overlay: null,
-        }
-      : null
-  } else if (real.data) {
+  if (real.data) {
     const e = real.data
     data = {
       n: e.number,
@@ -317,8 +274,8 @@ function EditLoader({ series, n }: { series: UploadSeries; n: number }) {
         <StateBox
           icon={AlertCircleIcon}
           tone="bad"
-          title={DEMO_MODE ? t("episodeMissingTitle") : ts("errorTitle")}
-          text={DEMO_MODE ? t("episodeMissingText") : ts("errorDescription")}
+          title={ts("errorTitle")}
+          text={ts("errorDescription")}
           action={
             <Button asChild variant="outline" size="sm" className="mt-1">
               <Link href={`/creator/series/${series.id}`}>{t("backToSeries")}</Link>
@@ -354,13 +311,13 @@ function UploadForm({
   const dayDate = useDayDate()
   const hourLabel = useHourLabel()
   const [now] = useState(() => Date.now())
-  const base = DEMO_MODE ? today : ictDate(now)
+  const base = ictDate(now)
   const dates = Array.from({ length: 7 }, (_, k) => addDays(base, k + 1))
   const comic = series.format === "comic"
   const unit = series.format
   const live = !!edit?.live
 
-  const uploads = usePanelUploads(edit?.panels ?? [], { upload: DEMO_MODE ? demoPanelUpload : undefined })
+  const uploads = usePanelUploads(edit?.panels ?? [])
   const [title, setTitle] = useState(edit?.title ?? "")
   const [text, setText] = useState(edit?.text ?? "")
   const [when, setWhen] = useState<"now" | "schedule">(edit && !edit.scheduledAt ? "now" : "schedule")
@@ -398,7 +355,7 @@ function UploadForm({
   const whenText = t("whenAt", { date: dayDate(date), time: hourLabel(hour) })
   // Days a Fast Pass episode stays paid: its own when it has them; else the series' rule (V21-02), or 7 in demo mode.
   const freeDays =
-    edit?.freeAfterDays ?? (DEMO_MODE ? FREE_AFTER_DAYS : api.seriesFreeAfterDays(defaults.fastPass.ahead, series.days.length))
+    edit?.freeAfterDays ?? api.seriesFreeAfterDays(defaults.fastPass.ahead, series.days.length)
   const freeOn = dayDate(addDays(when === "now" || live ? base : date, freeDays))
   // A schedule slot must still be ahead (real time in real mode).
   const slots = dates.includes(date) ? dates : [date, ...dates]
@@ -448,11 +405,6 @@ function UploadForm({
   }
 
   async function saveDraft() {
-    if (DEMO_MODE) {
-      setSavedNow(true)
-      toast.success(t("draftSaved"))
-      return
-    }
     if (title.trim().length < TITLE_MIN || loading || badImgs.length) {
       setTried(true)
       window.scrollTo({ top: 0 })
@@ -480,16 +432,8 @@ function UploadForm({
     setBusy("publish")
     try {
       const mode: Done["mode"] = live ? "saved" : when === "now" ? "now" : "scheduled"
-      if (DEMO_MODE) {
-        await withDemo(() => null)
-        const store = useAppStore.getState()
-        const work = store.myWorks.find((w) => w.id === series.id)
-        if (work && !edit) store.upsertWork({ ...work, eps: work.eps + 1 })
-        setDone({ n: n ?? 1, mode, at: mode === "scheduled" ? at : null })
-      } else {
-        const saved = await send(live ? { mode: "now" } : when === "now" ? { mode: "now" } : { mode: "scheduled", at: new Date(at).toISOString() })
-        setDone({ n: saved.number, mode, at: saved.publishedAt ? Date.parse(saved.publishedAt) : null })
-      }
+      const saved = await send(live ? { mode: "now" } : when === "now" ? { mode: "now" } : { mode: "scheduled", at: new Date(at).toISOString() })
+      setDone({ n: saved.number, mode, at: saved.publishedAt ? Date.parse(saved.publishedAt) : null })
       window.scrollTo({ top: 0 })
     } catch (error) {
       failSave(error)

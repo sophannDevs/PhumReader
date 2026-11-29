@@ -14,7 +14,6 @@ import {
   type ReportTarget,
 } from "@/data"
 import type { Locale } from "@/i18n/routing"
-import { DEMO_MODE } from "@/lib/api/config"
 import { STORAGE_PREFIX } from "@/lib/storage-migration"
 
 /**
@@ -24,8 +23,11 @@ import { STORAGE_PREFIX } from "@/lib/storage-migration"
  * Per device, not per account (V1 Assumption 14).
  */
 export const STORE_KEY = `${STORAGE_PREFIX}app`
-/** v1 → v2: V2.1 keys. v2 → v3: with the real API the balance and purchases come from the server, not the device. */
-const STORE_VERSION = 3
+/**
+ * v1 → v2: V2.1 keys. v2 → v3: with the real API the balance and purchases come from the server, not the device.
+ * v3 → v4: drops `accounts` (demo passwords in plaintext) and `payoutSet` (both removed from the state).
+ */
+const STORE_VERSION = 4
 
 export type StoredUser = {
   name: string
@@ -35,7 +37,6 @@ export type StoredUser = {
   /** From the real API: the profile picture, or null for initials. */
   avatarUrl?: string | null
 }
-export type StoredAccount = StoredUser & { password: string }
 export type StoredPurchase = Purchase & {
   orderId?: string
   /** Epoch ms of the order (receipts show date and time in ICT). */
@@ -131,7 +132,6 @@ export type AppState = {
   readerBg: "dark" | "light"
   readerWidth: "fit" | "narrow"
   lang: Locale
-  accounts: StoredAccount[]
   /** Toggles keyed by `likeKey.*` (episode likes, comment likes, bookmarks) */
   likes: Record<string, boolean>
   checkoutDraft: { pack: number; method: PaymentMethodId }
@@ -139,9 +139,6 @@ export type AppState = {
   notifications: { episodes: boolean; fastPass: boolean }
   /** Home genre picks; null = never chosen (spec `prefs`) */
   prefs: Genre[] | null
-  /** Demo inbox: read and removed item ids (real mode: the API keeps them, V21-03) */
-  notifRead: string[]
-  notifGone: string[]
   /** Alert settings; real mode: the account's, loaded by SettingsSync and saved by `saveAlertPrefs` */
   notifPrefs: NotifPrefs
   /** Blocked display names */
@@ -159,7 +156,6 @@ export type AppState = {
   recentSearches: string[]
   /** Creator profile edits (owner view) */
   profile: CreatorProfile | null
-  payoutSet: boolean
   /** Create series draft (autosaved) */
   draftSeries: Record<string, unknown> | null
   /** Admin decisions (newest first), with ids of handled queue items */
@@ -173,9 +169,7 @@ type AppActions = {
   logout: () => void
   addCoins: (amount: number) => void
   spendCoins: (amount: number) => void
-  toggleSubscription: (seriesId: string) => void
   setSubscriptions: (ids: string[]) => void
-  toggleFollow: (creator: string) => void
   unlockEpisode: (seriesId: string, episode: number) => void
   markRead: (seriesId: string, episode: number) => void
   setPos: (seriesId: string, episode: number, value: number) => void
@@ -193,15 +187,10 @@ type AppActions = {
   setReaderBg: (value: AppState["readerBg"]) => void
   setReaderWidth: (value: AppState["readerWidth"]) => void
   setLang: (lang: Locale) => void
-  addAccount: (account: StoredAccount) => void
   toggleLike: (key: string) => void
   setCheckoutDraft: (patch: Partial<AppState["checkoutDraft"]>) => void
   setNotification: (key: keyof AppState["notifications"], value: boolean) => void
   setPrefs: (genres: Genre[] | null) => void
-  setNotifRead: (id: string, read: boolean) => void
-  markAllNotifRead: (ids: string[]) => void
-  removeNotif: (id: string) => void
-  restoreNotif: (id: string) => void
   setNotifPrefs: (patch: Partial<NotifPrefs>) => void
   /** `userId`: real mode, the account (kept for Unblock) */
   block: (name: string, userId?: string) => void
@@ -219,13 +208,10 @@ type AppActions = {
   removeRecentSearch: (q: string) => void
   clearRecentSearches: () => void
   setProfile: (profile: CreatorProfile | null) => void
-  setPayoutSet: (value: boolean) => void
   setDraftSeries: (draft: Record<string, unknown> | null) => void
   logAdmin: (decision: AdminDecision) => void
   undoAdmin: (id: string) => void
   setHistoryHidden: (ids: string[]) => void
-  /** Settings > Reset demo data: back to 3 coins, logged out, the 2 demo purchases, default reader settings. */
-  resetDemo: () => void
 }
 
 export const likeKey = {
@@ -292,13 +278,13 @@ const defaultPack = demoData.coinPacks.find((p) => p.tag === "Popular")?.coins ?
 
 const initialState = (): AppState => ({
   user: null,
-  coins: DEMO_MODE ? 3 : 0,
+  coins: 0,
   subscriptions: [],
   follows: [],
   unlocked: {},
   lastRead: {},
   pos: {},
-  purchases: DEMO_MODE ? demoPurchases() : [],
+  purchases: [],
   returnTo: null,
   shopReturn: null,
   pendingUnlock: null,
@@ -308,13 +294,10 @@ const initialState = (): AppState => ({
   readerBg: "dark",
   readerWidth: "fit",
   lang: "en",
-  accounts: [],
   likes: {},
   checkoutDraft: { pack: defaultPack, method: "khqr" },
   notifications: { episodes: true, fastPass: false },
   prefs: null,
-  notifRead: [...demoData.notificationsReadByDefault],
-  notifGone: [],
   notifPrefs: { ...defaultNotifPrefs },
   blocked: [],
   blockedIds: {},
@@ -326,13 +309,10 @@ const initialState = (): AppState => ({
   helpPrefill: null,
   recentSearches: ["letters to tuesday", "Mina Sok", "romance", "dragon"],
   profile: null,
-  payoutSet: false,
   draftSeries: null,
   adminLog: [],
   historyHidden: [],
 })
-
-const toggleIn = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item])
 
 export const useAppStore = create<AppState & AppActions>()(
   persist(
@@ -343,9 +323,7 @@ export const useAppStore = create<AppState & AppActions>()(
       logout: () => set({ user: null }),
       addCoins: (amount) => set((s) => ({ coins: s.coins + amount })),
       spendCoins: (amount) => set((s) => ({ coins: Math.max(0, s.coins - amount) })),
-      toggleSubscription: (seriesId) => set((s) => ({ subscriptions: toggleIn(s.subscriptions, seriesId) })),
       setSubscriptions: (ids) => set({ subscriptions: [...new Set(ids)] }),
-      toggleFollow: (creator) => set((s) => ({ follows: toggleIn(s.follows, creator) })),
       unlockEpisode: (seriesId, episode) =>
         set((s) => {
           const list = s.unlocked[seriesId] ?? []
@@ -368,16 +346,10 @@ export const useAppStore = create<AppState & AppActions>()(
       setReaderBg: (value) => set({ readerBg: value }),
       setReaderWidth: (value) => set({ readerWidth: value }),
       setLang: (lang) => set({ lang }),
-      addAccount: (account) => set((s) => ({ accounts: [...s.accounts.filter((a) => a.email !== account.email), account] })),
       toggleLike: (key) => set((s) => ({ likes: { ...s.likes, [key]: !s.likes[key] } })),
       setCheckoutDraft: (patch) => set((s) => ({ checkoutDraft: { ...s.checkoutDraft, ...patch } })),
       setNotification: (key, value) => set((s) => ({ notifications: { ...s.notifications, [key]: value } })),
       setPrefs: (genres) => set({ prefs: genres }),
-      setNotifRead: (id, read) =>
-        set((s) => ({ notifRead: read ? [...new Set([...s.notifRead, id])] : s.notifRead.filter((x) => x !== id) })),
-      markAllNotifRead: (ids) => set((s) => ({ notifRead: [...new Set([...s.notifRead, ...ids])] })),
-      removeNotif: (id) => set((s) => ({ notifGone: [...new Set([...s.notifGone, id])] })),
-      restoreNotif: (id) => set((s) => ({ notifGone: s.notifGone.filter((x) => x !== id) })),
       setNotifPrefs: (patch) => set((s) => ({ notifPrefs: { ...s.notifPrefs, ...patch } })),
       block: (name, userId) =>
         set((s) => ({
@@ -419,13 +391,10 @@ export const useAppStore = create<AppState & AppActions>()(
       removeRecentSearch: (q) => set((s) => ({ recentSearches: s.recentSearches.filter((x) => x !== q) })),
       clearRecentSearches: () => set({ recentSearches: [] }),
       setProfile: (profile) => set({ profile }),
-      setPayoutSet: (value) => set({ payoutSet: value }),
       setDraftSeries: (draft) => set({ draftSeries: draft }),
       logAdmin: (decision) => set((s) => ({ adminLog: [decision, ...s.adminLog.filter((d) => d.id !== decision.id)].slice(0, 50) })),
       undoAdmin: (id) => set((s) => ({ adminLog: s.adminLog.filter((d) => d.id !== id) })),
       setHistoryHidden: (ids) => set({ historyHidden: [...new Set(ids)] }),
-      // The language is a preference tied to the URL locale, so a reset keeps it.
-      resetDemo: () => set((s) => ({ ...initialState(), lang: s.lang })),
     }),
     {
       name: STORE_KEY,
@@ -445,9 +414,15 @@ export const useAppStore = create<AppState & AppActions>()(
             return match ? { ...p, orderId: match.orderId, at: match.at } : p
           })
         }
-        if (version < 3 && !DEMO_MODE) {
+        if (version < 3) {
           state.coins = 0
           state.purchases = []
+        }
+        // v4: the demo accounts (plaintext passwords) and the payout flag are gone; drop them from older saves.
+        if (version < 4) {
+          const old = state as Partial<Record<"accounts" | "payoutSet", unknown>>
+          delete old.accounts
+          delete old.payoutSet
         }
         return state as AppState & AppActions
       },
@@ -470,17 +445,5 @@ export const useCoins = () => useAppStore((s) => s.coins)
 export const isCreator = (user: StoredUser | null) => !!user?.roles?.some((r) => r === "CREATOR" || r === "ADMIN")
 export const isAdmin = (user: StoredUser | null) => !!user?.roles?.includes("ADMIN")
 
-/** Demo inbox items still shown (not removed), with their read state. */
-export function visibleNotifications(state: Pick<AppState, "notifGone" | "notifRead">) {
-  return demoData.notifications
-    .filter((n) => !state.notifGone.includes(n.id))
-    .map((n) => ({ ...n, read: state.notifRead.includes(n.id) }))
-}
-/** The demo's unread items (the bell in demo mode; real mode asks the API: `useUnreadCount` in src/lib/notifications.ts). */
-export const useDemoUnreadCount = () =>
-  useAppStore((s) => demoData.notifications.filter((n) => !s.notifGone.includes(n.id) && !s.notifRead.includes(n.id)).length)
-
 export type { NotificationKind }
 
-/** The two demo history rows are display-only: they don't end the first-purchase offer (V1 Assumption 9). */
-export const isDemoOrder = (orderId: string) => (DEMO_ORDER_IDS as readonly string[]).includes(orderId)

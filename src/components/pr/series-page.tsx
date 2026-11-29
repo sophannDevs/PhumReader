@@ -1,6 +1,6 @@
 "use client"
 
-import { notFound, useSearchParams } from "next/navigation"
+import { notFound } from "next/navigation"
 import { useTranslations } from "@/i18n/translations"
 import { Tabs as TabsPrimitive } from "@animate-ui/react/primitives/radix-ui"
 import { useRef, useState } from "react"
@@ -15,7 +15,6 @@ import { useSeriesUnlock } from "@/components/pr/series-unlock"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { Series } from "@/data"
-import { DEMO_MODE } from "@/lib/api/config"
 import { useAccountEmail, useSubscriptions } from "@/lib/me"
 import { useSeries } from "@/lib/queries"
 import { seriesHref } from "@/lib/routes"
@@ -54,15 +53,14 @@ export function SeriesSkeleton() {
 
 /**
  * Series page (spec §2, screens 02-*): hero, underline tabs (Episodes / About / Comments), the sidebar, the
- * phone sticky "Continue" bar and the Unlock dialog. A series that is gone shows the unavailable state (spec §9):
- * `?demo=unavailable` in the demo; with the real API, a 404 for a series that is still in the reader's library.
+ * phone sticky "Continue" bar and the Unlock dialog. A series that is gone shows the unavailable state (spec §9): a
+ * 404 for a series that is still in the reader's library.
  */
 export function SeriesPage({ slug }: { slug: string }) {
   const query = useSeries(slug)
-  const params = useSearchParams()
   const email = useAccountEmail()
   const subs = useSubscriptions()
-  const fromLibrary = !DEMO_MODE && query.data === null ? subs.data?.find((s) => s.slug === slug) : undefined
+  const fromLibrary = query.data === null ? subs.data?.find((s) => s.slug === slug) : undefined
   // Keep showing the gone series after "Remove from library" takes it out of the list.
   const [gone, setGone] = useState<Series | null>(null)
   if (fromLibrary && fromLibrary.id !== gone?.id) setGone(fromLibrary)
@@ -71,10 +69,9 @@ export function SeriesPage({ slug }: { slug: string }) {
   if (query.isError) return <ErrorState className="container" onRetry={() => void query.refetch()} />
   if (!query.data) {
     if (gone) return <SeriesUnavailable series={gone} />
-    if (!DEMO_MODE && email && subs.isPending) return <SeriesSkeleton />
+    if (email && subs.isPending) return <SeriesSkeleton />
     notFound()
   }
-  if (DEMO_MODE && params.get("demo") === "unavailable") return <SeriesUnavailable series={query.data.series} />
 
   return <SeriesBody {...query.data} />
 }

@@ -37,7 +37,7 @@ export function HomeContent() {
         <ContinueReadingSkeleton />
       ) : (
         <Effect fade slide={{ direction: "up", offset: 16 }} inView inViewMargin="0px 0px -60px 0px">
-          <ContinueReadingSection entries={data?.continueReading ?? []} />
+          <ContinueReadingSection />
         </Effect>
       )}
       {data && all.length > 0 ? (

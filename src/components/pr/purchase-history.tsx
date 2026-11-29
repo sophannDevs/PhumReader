@@ -7,7 +7,6 @@ import type { PaymentMethod, Purchase, PurchaseStatus } from "@/data"
 import { Link } from "@/i18n/navigation"
 import { formatDate, ictDate } from "@/lib/format"
 import { useLocalize } from "@/lib/localize"
-import { useDemoFlag } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 
@@ -21,15 +20,13 @@ export type HistoryRow = Purchase & { orderId?: string; at?: number }
 export const receiptHref = (orderId: string) => `/coins/orders/${encodeURIComponent(orderId)}`
 
 /**
- * Purchase history (newest first, prototype Shop `.tbl`): the store's orders in the demo, the API's otherwise.
- * Each item links to its Receipt; `?demo=empty` shows the empty state.
+ * Purchase history (newest first, prototype Shop `.tbl`) from the API. Each item links to its Receipt.
  */
 export function PurchaseHistory({ methods, purchases }: { methods: PaymentMethod[]; purchases: HistoryRow[] }) {
   const t = useTranslations("coins")
   const loc = useLocalize()
   const locale = useLocale()
-  const flag = useDemoFlag()
-  const rows = flag === "empty" ? [] : purchases.slice(0, MAX_ROWS)
+  const rows = purchases.slice(0, MAX_ROWS)
   const label = (id: string) => {
     const m = methods.find((x) => x.id === id)
     return m ? loc.method(id, m).label : id

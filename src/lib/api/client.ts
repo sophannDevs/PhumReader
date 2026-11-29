@@ -14,7 +14,7 @@ type ErrorDetail = Schemas["ErrorDetail"]
 export class ApiError extends Error {
   /** HTTP status; 0 when the API could not be reached. */
   readonly status: number
-  /** Stable machine-readable code, e.g. "invalid_credentials" (same idea as DemoApiError.code). */
+  /** Stable machine-readable code from the API, e.g. "invalid_credentials". */
   readonly code: string
   /** Field name -> error code, for validation errors. */
   readonly fields: Record<string, string>

@@ -9,12 +9,11 @@ import { Button } from "@/components/ui/button"
 import { ParticleBurst, useBurstOnPress } from "@/components/pr/particle-burst"
 import { genres, type Series } from "@/data"
 import * as real from "@/lib/api/catalog"
-import { DEMO_MODE } from "@/lib/api/config"
 import { catalogKeys } from "@/lib/api/keys"
-import * as demo from "@/lib/demo-api"
+
 import { parseCount } from "@/lib/format"
 import { useAskToLogin, useSubscribe } from "@/lib/me"
-import { useDemoFlag } from "@/lib/queries"
+
 import { useHydrated, useUser } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { Num } from "@/i18n/num"
@@ -143,10 +142,8 @@ export function SubscribeButton({
 
 /** Every series (all genres), in catalog order. Uses the same query keys as `useGenre`, so pages share the cache. */
 export function useCatalog() {
-  const flag = useDemoFlag()
-  const fetchGenre = DEMO_MODE ? demo.fetchGenre : real.fetchGenre
   const results = useQueries({
-    queries: genres().map((g) => ({ queryKey: catalogKeys.genre(g, flag), queryFn: () => fetchGenre(g) })),
+    queries: genres().map((g) => ({ queryKey: catalogKeys.genre(g), queryFn: () => real.fetchGenre(g) })),
   })
   const seen = new Set<string>()
   const series = results

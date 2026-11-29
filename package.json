@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:e2e:real": "playwright test -c playwright.real.config.ts",
+    "test:e2e:real": "playwright test",
     "test:e2e:flows": "playwright test -c playwright.keyflows.config.ts",
     "test:e2e:flows:3x": "playwright test -c playwright.keyflows.config.ts --repeat-each=3",
     "api:gen": "openapi-typescript backend/openapi/openapi.json -o src/lib/api/schema.d.ts",

@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect } from "react"
-import { DEMO_MODE } from "@/lib/api/config"
 import { onSessionLost } from "@/lib/api/client"
 import { currentUser } from "@/lib/session"
 import { useAppStore, useHydrated } from "@/lib/store"
@@ -17,14 +16,13 @@ export function SessionSync() {
   useWalletSync()
 
   useEffect(() => {
-    if (DEMO_MODE) return
     return onSessionLost(() => {
       if (useAppStore.getState().user) useAppStore.getState().logout()
     })
   }, [])
 
   useEffect(() => {
-    if (DEMO_MODE || !hydrated) return
+    if (!hydrated) return
     let cancelled = false
     currentUser()
       .then((user) => {

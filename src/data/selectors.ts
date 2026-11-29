@@ -16,7 +16,7 @@ import type {
   Weekday,
 } from "./types"
 
-/** Typed selectors over demo-data.json. Pages never read `demoData` directly (T17: only demo-api does). */
+/** Typed selectors over demo-data.json. Pages never read `demoData` directly (T17). */
 
 // ---------- series ----------
 export const getSeries = (): Series[] => demoData.series

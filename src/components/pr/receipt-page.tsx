@@ -26,7 +26,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { Skeleton } from "@/components/ui/skeleton"
 import { paymentMethods } from "@/data"
 import { Link, usePathname, useRouter } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { requestRefund } from "@/lib/api/coins"
 import { useFailed, useAccountEmail } from "@/lib/me"
 import { orderKey } from "@/lib/wallet"
@@ -212,7 +211,7 @@ function ReceiptView({ r }: { r: Receipt }) {
             { title: t("tlRefundRequested"), detail: r.refundRequestedAt ? shortDate(r.refundRequestedAt) : undefined },
             {
               title: t("tlRefunded", { method }),
-              detail: r.refundedAt ? t("tlRefundedOn", { date: shortDate(r.refundedAt) }) : t("tlCoinsRemoved"),
+              detail: t("tlCoinsRemoved"),
             },
           ]
         : r.status === "Pending"
@@ -323,17 +322,9 @@ function ReceiptView({ r }: { r: Receipt }) {
             </Link>
           </Button>
           {canRefund ? (
-            DEMO_MODE ? (
-              <Button variant="ghost" className={action} asChild>
-                <Link href="/help#contact" onClick={help(t("refundMsg", { count: unused, id: r.id }))}>
-                  {t("askRefund")}
-                </Link>
-              </Button>
-            ) : (
-              <Button variant="ghost" className={action} onClick={() => setAsking(true)}>
-                {t("askRefund")}
-              </Button>
-            )
+            <Button variant="ghost" className={action} onClick={() => setAsking(true)}>
+              {t("askRefund")}
+            </Button>
           ) : null}
         </div>
 

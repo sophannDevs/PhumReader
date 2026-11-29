@@ -14,7 +14,7 @@ import { useWaitText } from "@/lib/use-wait-text"
 
 /**
  * "Choose a new password": new password (Show) with the strength meter and rules, confirm, "Save new password".
- * Used by the demo's code flow (/login?mode=forgot) and by /reset?token=… (real API link).
+ * Used by /reset?token=… (the link from the reset email).
  */
 export function NewPasswordForm({
   save,

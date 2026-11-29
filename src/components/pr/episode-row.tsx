@@ -9,8 +9,7 @@ import { useTranslations } from "@/i18n/translations"
 import { Badge } from "@/components/ui/badge"
 import type { Episode, Series } from "@/data/types"
 import { Link } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
-import { daysFromToday, formatShortDate, ictDate } from "@/lib/format"
+import { formatShortDate, ictDate } from "@/lib/format"
 import { readerHref } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 import { useLocalize } from "@/lib/localize"
@@ -33,7 +32,7 @@ export function episodeIso(date: string): string | null {
 export function daysUntilFree(e: Pick<Episode, "date">): number {
   const iso = episodeIso(e.date)
   if (!iso) return 0
-  const days = DEMO_MODE ? daysFromToday(iso) : Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${ictDate(Date.now())}T00:00:00Z`)) / 86_400_000)
+  const days = Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${ictDate(Date.now())}T00:00:00Z`)) / 86_400_000)
   return Math.max(0, days)
 }
 

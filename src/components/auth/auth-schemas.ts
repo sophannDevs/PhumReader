@@ -1,8 +1,4 @@
 import { z } from "zod"
-import { DEMO_MODE } from "@/lib/api/config"
-import { demoEmails } from "@/lib/demo-api"
-import { today } from "@/lib/format"
-import { useAppStore } from "@/lib/store"
 
 // Messages are keys in the `auth` namespace; the views translate them.
 const email = z
@@ -29,16 +25,9 @@ export const passwordChecks = (password: string): boolean[] => [
 /** Sign up and new passwords meet all four rules (V2.1 prototype: "doesn't meet all the rules yet"). */
 const strongPassword = z.string().refine((v) => passwordChecks(v).every(Boolean), "passwordRules")
 
-/** Birth years run from this year back to 1940 (the demo's "today" is pinned to 2026-11-05). */
-export const THIS_YEAR = DEMO_MODE ? Number(today.slice(0, 4)) : new Date().getFullYear()
+/** Birth years run from this year back to 1940. */
+export const THIS_YEAR = new Date().getFullYear()
 export const ageFrom = (year: string) => (year ? THIS_YEAR - Number(year) : 0)
-
-/** Demo: the demo accounts and accounts made on this device already exist (the real API answers email_taken). */
-const takenInDemo = (value: string) => {
-  if (!DEMO_MODE) return false
-  const e = value.trim().toLowerCase()
-  return demoEmails().includes(e) || useAppStore.getState().accounts.some((a) => a.email.toLowerCase() === e)
-}
 
 // `when: () => true`: zod skips object-level checks while a field has an error; the design shows
 // "Passwords don't match" together with the other errors.
@@ -47,7 +36,7 @@ const confirmMatches = { message: "mismatch", path: ["confirm"], when: () => tru
 export const signupSchema = z
   .object({
     name: z.string().trim().min(2, "nameRequired").max(20, "nameRequired"),
-    email: email.refine((v) => !takenInDemo(v), "emailTaken"),
+    email,
     password: strongPassword,
     confirm: z.string(),
     ui: z.enum(["en", "km"]),

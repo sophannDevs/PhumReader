@@ -20,13 +20,14 @@ import {
 /**
  * Key flows against the real API (the local Spring Boot backend on :8080, dev payment simulator
  * on): `npm run test:e2e:real`. One brand-new account per run, so the run starts from a clean
- * state and ends by deleting it (30-day grace on the server). The demo suite is `npm run test:e2e`.
+ * state and ends by deleting it (30-day grace on the server). `npm run test:e2e` and `npm run test:e2e:real` both run
+ * this file (playwright.config.ts, real mode on :3100).
  * Shared helpers live in real-helpers.ts (also used by key-flows.real.spec.ts).
  */
 const stamp = Date.now();
 const EMAIL = `e2e-${stamp}@phumireader.test`;
 const NEW_PASSWORD = "Phum-Reader-2027!";
-/** The local real-mode site of playwright.real.config.ts (this suite never follows E2E_BASE_URL). */
+/** The local real-mode site of playwright.config.ts (this suite never follows E2E_BASE_URL). */
 const REAL_URL = "http://localhost:3100";
 
 test.describe.configure({ mode: "serial" });
@@ -1381,12 +1382,18 @@ test("17. readers see the V2.1 fields; hide and show a chapter; delete is blocke
   await visible(page.getByRole("button", { name: /^Hide chapter 1/ })).click();
   const hideDialog = page.getByRole("alertdialog").locator("visible=true");
   if (await hideDialog.count()) await hideDialog.first().getByRole("button", { name: /^Hide/ }).click();
+  await expect(visible(page.getByText("Chapter 1 hidden"))).toBeVisible();
   await expect.poll(async () => (await (await page.request.get(`/api/v1/creator/series/${id}/episodes`)).json())[0].hiddenAt).not.toBeNull();
   expect((await page.request.get(`/api/v1/series/${slug}/episodes/1`)).status()).toBe(404);
   await page.reload();
   await visible(page.getByRole("button", { name: /^Show chapter 1/ })).click();
+  await expect(visible(page.getByText("Chapter 1 is visible again"))).toBeVisible();
   await expect.poll(async () => (await (await page.request.get(`/api/v1/creator/series/${id}/episodes`)).json())[0].hiddenAt).toBeNull();
   expect((await page.request.get(`/api/v1/series/${slug}/episodes/1`)).status()).toBe(200);
+
+  // Nothing is scheduled (the only chapter is published): the Scheduled filter shows its empty state.
+  await visible(page.getByRole("button", { name: /^Scheduled/ })).click();
+  await expect(visible(page.getByText("Nothing scheduled"))).toBeVisible();
 
   // A chapter was published: Delete stays blocked, and the API refuses it too.
   await page.goto(`/creator/series/${id}?tab=settings`);

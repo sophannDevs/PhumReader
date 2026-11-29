@@ -8,7 +8,6 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ErrorHelp, ErrorHero, ErrorStatus, errorActions } from "@/components/pr/error-page"
 import { Button } from "@/components/ui/button"
 import { Link, usePathname, useRouter } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 
 declare global {
   interface Window {
@@ -93,15 +92,6 @@ export function OfflineView() {
           </li>
         ))}
       </ul>
-      {DEMO_MODE ? (
-        <button
-          type="button"
-          onClick={backOnline}
-          className="self-start rounded-sm text-xs text-muted-foreground underline underline-offset-[3px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
-          {t("offline.simulate")}
-        </button>
-      ) : null}
       <ErrorHelp />
     </ErrorHero>
   )

@@ -12,11 +12,11 @@ import { forgotSchema, type ForgotValues } from "@/components/auth/auth-schemas"
 import { AuthHead, authInput, AuthNote, BackButton, FieldError, SubmitButton } from "@/components/auth/auth-ui"
 import { Input } from "@/components/ui/input"
 import { retryAfterSeconds } from "@/lib/api/errors"
-import { requestPasswordReset, RESET_WITH_CODE } from "@/lib/session"
+import { requestPasswordReset } from "@/lib/session"
 import { useWaitText } from "@/lib/use-wait-text"
 
-/** Forgot password: email → "Send code" (demo: a 6-digit code) or "Send reset link" (real API: an emailed link). */
-export function ForgotView({ onBack, onSent }: { onBack: () => void; onSent: (email: string, withCode: boolean) => void }) {
+/** Forgot password: email → "Send reset link" (the API emails a link to /reset). */
+export function ForgotView({ onBack, onSent }: { onBack: () => void; onSent: (email: string) => void }) {
   const t = useTranslations("auth")
   const ts = useTranslations("states")
   const waitText = useWaitText()
@@ -29,7 +29,7 @@ export function ForgotView({ onBack, onSent }: { onBack: () => void; onSent: (em
 
   const send = useMutation({
     mutationFn: (v: ForgotValues) => requestPasswordReset(v.email),
-    onSuccess: (sentTo) => onSent(sentTo.trim().toLowerCase(), RESET_WITH_CODE),
+    onSuccess: (sentTo) => onSent(sentTo.trim().toLowerCase()),
     onError: (e) => {
       const wait = retryAfterSeconds(e)
       if (wait !== undefined) toast.error(t("tooManyTitle"), { description: waitText(wait), duration: 5000 })
@@ -40,7 +40,7 @@ export function ForgotView({ onBack, onSent }: { onBack: () => void; onSent: (em
   return (
     <div className="flex flex-col gap-[18px]">
       <BackButton onClick={onBack}>{t("backLogin")}</BackButton>
-      <AuthHead title={t("forgotTitle")} sub={RESET_WITH_CODE ? t("forgotSubCode") : t("forgotSub")} />
+      <AuthHead title={t("forgotTitle")} sub={t("forgotSub")} />
       <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit((v) => send.mutate(v))}>
         <div className="flex flex-col gap-2">
           <label htmlFor="forgot-email" className="text-sm leading-5 font-medium">
@@ -59,7 +59,7 @@ export function ForgotView({ onBack, onSent }: { onBack: () => void; onSent: (em
           />
           {errors.email ? <FieldError id="forgot-email-error">{t(errors.email.message as "emailRequired")}</FieldError> : null}
         </div>
-        <SubmitButton loading={send.isPending}>{RESET_WITH_CODE ? t("sendCode") : t("sendLink")}</SubmitButton>
+        <SubmitButton loading={send.isPending}>{t("sendLink")}</SubmitButton>
       </form>
     </div>
   )

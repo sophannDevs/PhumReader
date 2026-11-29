@@ -1,18 +1,16 @@
 import type { Locale } from "@/i18n/routing"
 import type { PendingCode } from "@/lib/session"
 
-export type AuthView = "login" | "signup" | "forgot" | "sent" | "code" | "newpass" | "done"
+export type AuthView = "login" | "signup" | "forgot" | "sent" | "code" | "done"
 
 /** The /login card as one small state machine (auth-flow.tsx). */
 export type FlowState = {
   view: AuthView
-  /** What the 6-digit code is for: confirming a new account, or a password reset (demo). */
-  purpose: "signup" | "reset"
   /** The account waiting for its code (sign up, or a log in with an unconfirmed email). */
   pending: PendingCode | null
   /** Sign up's "App language": the new account continues in it. */
   ui: Locale | null
-  /** Forgot password: the account's email. */
+  /** Forgot password: the account's email (the reset link was sent there). */
   resetEmail: string
   /** Epoch ms from which "Resend code" may be used. */
   resendAt: number

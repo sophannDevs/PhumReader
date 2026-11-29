@@ -23,12 +23,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsCount, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { episodesFor, fastPassPrice, type ContinueView, type Series } from "@/data"
 import { Link, usePathname } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as real from "@/lib/api/me"
 import { SUN_FIRST_WEEKDAYS, addDays, daysFromToday, formatShortDate, ictDate, today, weekdayOf } from "@/lib/format"
 import { useLocalize } from "@/lib/localize"
 import { meKeys, useAccountEmail, useFailed, useSubscriptions } from "@/lib/me"
-import { useDemoFlag, useLibrary } from "@/lib/queries"
+
 import { readerHref, seriesHref } from "@/lib/routes"
 import { useAppStore, useHydrated, useUser } from "@/lib/store"
 import { cn } from "@/lib/utils"
@@ -38,8 +37,7 @@ import { Effect } from "@animate-ui/react/primitives/effects/effect"
 /**
  * My library (spec §8, prototype Library/): tabs Subscribed / Recently read / Unlocked, the "New episodes" filter,
  * sort, edit mode (select all, remove) with a 6 s Undo bar, a guest banner and empty states.
- * Demo mode reads the store (subscriptions, lastRead + the demo history, unlocked); the real API mode reads
- * /me/subscriptions, /me/history and /me/unlocked and removes / restores through the API.
+ * Reads /me/subscriptions, /me/history and /me/unlocked and removes / restores through the API.
  */
 
 type Tab = "subs" | "recent" | "unl"
@@ -47,14 +45,8 @@ type SubSort = "updated" | "added" | "az"
 type RecentSort = "recent" | "progress" | "az"
 
 type HistoryItem = { series: Series; episode: number; progress: number; when: string }
-/** `coins`: what the reader paid for them (real API); the demo counts the demo price per episode. */
+/** `coins`: what the reader paid for them. */
 type UnlockedItem = { series: Series; numbers: number[]; coins?: number }
-
-const NONE_LIST: string[] = []
-const NONE_MAP: Record<string, number[]> = {}
-const NONE_READ: Record<string, number> = {}
-/** Days ago of the demo history rows, in order (prototype: Today, Today, Yesterday, 2 days ago, …). */
-const DEMO_DAYS_AGO = [0, 0, 1, 2, 3, 7]
 
 const focusRing =
   "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -144,31 +136,18 @@ export function LibraryPage() {
   const [editing, setEditing] = useState(false)
   const [sel, setSel] = useState<string[]>([])
 
-  // ---- data: the demo's query + store, or the three lists of the real API
-  const demoQuery = useLibrary()
-  const enabled = !DEMO_MODE && !!email
+  // ---- data: the three lists of the API
+  const enabled = !!email
   const history = useQuery({ queryKey: meKeys.history(email ?? ""), queryFn: real.fetchHistory, enabled })
   const subs = useSubscriptions()
   const unlockedQuery = useQuery({ queryKey: meKeys.unlocked(email ?? ""), queryFn: real.fetchUnlocked, enabled })
-  const parts = DEMO_MODE ? [demoQuery] : enabled ? [history, subs, unlockedQuery] : []
+  const parts = enabled ? [history, subs, unlockedQuery] : []
   const isPending = !hydrated || parts.some((q) => q.isPending)
   const isError = !isPending && parts.some((q) => q.isError)
   const refetch = () => void Promise.all(parts.map((q) => q.refetch()))
 
-  // ?demo=empty shows the empty tabs even when this device has reading history.
-  const forcedEmpty = useDemoFlag() === "empty"
-  const storeSubs = useAppStore((s) => (forcedEmpty ? NONE_LIST : s.subscriptions))
-  const storeUnlocked = useAppStore((s) => (forcedEmpty ? NONE_MAP : s.unlocked))
-  const lastRead = useAppStore((s) => (forcedEmpty ? NONE_READ : s.lastRead))
-  const hidden = useAppStore((s) => s.historyHidden)
-
-  const demo = demoQuery.data
-  const byId = new Map((demo?.series ?? []).map((s) => [s.id, s]))
-
-  // Subscribed: store order is oldest first; the API's is newest first. Keep "newest first" for "Recently added".
-  const subscribed: Series[] = DEMO_MODE
-    ? [...storeSubs].reverse().flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))
-    : (subs.data ?? [])
+  // Subscribed: the API's order (newest first).
+  const subscribed: Series[] = subs.data ?? []
 
   // Recently read
   const whenLabel = (days: number, iso?: string) =>
@@ -182,47 +161,23 @@ export function LibraryPage() {
             ? t("whenLastWeek")
             : formatShortDate(iso, locale)
   const historyItems: HistoryItem[] = []
-  if (DEMO_MODE && demo && !forcedEmpty) {
-    const seen = new Set<string>()
-    const base: HistoryItem[] = demo.continueReading.map((c: ContinueView, i) => {
-      seen.add(c.seriesData.id)
-      const days = DEMO_DAYS_AGO[i] ?? 7
-      return {
-        series: c.seriesData,
-        episode: Math.max(c.episode, lastRead[c.seriesData.id] ?? 0),
-        progress: c.progress,
-        when: whenLabel(days, addDays(today, -days)),
-      }
+  const nowIso = ictDate(now)
+  for (const h of history.data ?? []) {
+    const iso = h.readAt ? ictDate(Date.parse(h.readAt)) : undefined
+    historyItems.push({
+      series: h.seriesData,
+      episode: h.episode,
+      progress: h.progress,
+      when: iso ? whenLabel(daysBetween(iso, nowIso), iso) : t("whenRecently"),
     })
-    // Series opened on this device that the demo history doesn't have come first.
-    for (const [id, n] of Object.entries(lastRead)) {
-      const s = byId.get(id)
-      if (s && n > 0 && !seen.has(id)) historyItems.push({ series: s, episode: n, progress: 0.5, when: t("whenRecently") })
-    }
-    historyItems.push(...base)
-  } else if (!DEMO_MODE) {
-    const nowIso = ictDate(now)
-    for (const h of history.data ?? []) {
-      const iso = h.readAt ? ictDate(Date.parse(h.readAt)) : undefined
-      historyItems.push({
-        series: h.seriesData,
-        episode: h.episode,
-        progress: h.progress,
-        when: iso ? whenLabel(daysBetween(iso, nowIso), iso) : t("whenRecently"),
-      })
-    }
   }
-  const recent = DEMO_MODE ? historyItems.filter((h) => !hidden.includes(h.series.id)) : historyItems
+  const recent = historyItems
 
   // Unlocked
-  const unlockedItems: UnlockedItem[] = DEMO_MODE
-    ? Object.entries(storeUnlocked).flatMap(([id, nums]) =>
-        byId.get(id) && nums.length ? [{ series: byId.get(id)!, numbers: [...nums].sort((a, b) => a - b) }] : []
-      )
-    : (unlockedQuery.data ?? [])
+  const unlockedItems: UnlockedItem[] = unlockedQuery.data ?? []
 
-  // Reading position per series (Subscribed cards): this device's reads, else the history.
-  const lastOf = (s: Series) => Math.max(lastRead[s.id] ?? 0, recent.find((h) => h.series.id === s.id)?.episode ?? 0)
+  // Reading position per series (Subscribed cards): the history's.
+  const lastOf = (s: Series) => recent.find((h) => h.series.id === s.id)?.episode ?? 0
 
   // ---- views
   const withNew = subscribed.filter((s) => newCount(s) > 0)
@@ -241,7 +196,7 @@ export function LibraryPage() {
   const showToolbar = ready && tab !== "unl" && (tabItems.length > 0 || emptyFilter)
   const selectableIds = tab === "subs" ? subView.map((s) => s.id) : recentView.map((h) => h.series.id)
   const allOn = selectableIds.length > 0 && selectableIds.every((id) => sel.includes(id))
-  const countsKnown = DEMO_MODE ? hydrated && !!demo : ready
+  const countsKnown = ready
 
   function pickTab(next: string) {
     setTab(next as Tab)
@@ -279,20 +234,8 @@ export function LibraryPage() {
     if (ids.length === 0) return
     setEditing(false)
     setSel([])
-    const store = useAppStore.getState()
-    if (tab === "subs") {
-      const text = t("undoUnsubscribed", { count: ids.length })
-      if (!DEMO_MODE) return void removeReal("subscriptions", ids, text)
-      const before = store.subscriptions
-      store.setSubscriptions(before.filter((id) => !ids.includes(id)))
-      undoBar.show(text, () => useAppStore.getState().setSubscriptions(before))
-    } else {
-      const text = t("undoRemoved", { count: ids.length })
-      if (!DEMO_MODE) return void removeReal("history", ids, text)
-      const before = store.historyHidden
-      store.setHistoryHidden([...before, ...ids])
-      undoBar.show(text, () => useAppStore.getState().setHistoryHidden(before))
-    }
+    if (tab === "subs") void removeReal("subscriptions", ids, t("undoUnsubscribed", { count: ids.length }))
+    else void removeReal("history", ids, t("undoRemoved", { count: ids.length }))
   }
 
   const toAuth = () => useAppStore.getState().setReturnTo(pathname)
@@ -659,7 +602,7 @@ export function LibraryPage() {
                   const lastN = e[e.length - 1]
                   const fp = episodesFor(s.slug).find((x) => x.n === lastN && x.access === "fastpass")
                   const freeIso = (fp && displayToIso(fp.date)) || addDays(today, (lastN - s.freeEpisodes) * 7)
-                  // Real API: the coins actually charged; demo: the demo price per episode.
+                  // The coins actually charged (the API); the price per episode when unknown.
                   const spent = u.coins ?? e.length * fastPassPrice()
                   return (
                     <Effect key={s.id} asChild fade slide={{ direction: "up", offset: 8 }} delay={Math.min(ui, 10) * 40} inView>

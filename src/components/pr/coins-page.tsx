@@ -19,19 +19,16 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { type CoinPack, fastPassPrice, getSeriesBySlug } from "@/data"
 import type { PaymentMethodId } from "@/data"
 import { useRouter } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { useAccountEmail } from "@/lib/me"
 import { useCoinsPage } from "@/lib/queries"
-import { isDemoOrder, useAppStore, useCoins, useUser } from "@/lib/store"
+import { useAppStore, useCoins, useUser } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { useWallet } from "@/lib/wallet"
 
 /** The first-purchase offer lasts until a payment made in this browser succeeds (Assumption 9). */
 export function useFirstPurchaseOffer() {
-  const demoOffer = useAppStore((s) => !s.purchases.some((p) => p.status === "Paid" && p.orderId && !isDemoOrder(p.orderId)))
   const email = useAccountEmail()
   const wallet = useWallet().data
-  if (DEMO_MODE) return demoOffer
   // The API knows: once per account. Logged out, or before the wallet loads, the offer is shown.
   return !email || (wallet?.firstPurchaseBonus ?? true)
 }
@@ -178,9 +175,8 @@ function CoinsBody({ data, offer, ret }: { data: CoinsData; offer: boolean; ret:
     offer,
     expiryMinutes: data.khqrExpiryMinutes,
     packId: data.packIds?.[pack.coins],
-    simulator: DEMO_MODE || data.simulator,
+    simulator: data.simulator,
   })
-  const storePurchases = useAppStore((s) => s.purchases)
   const price = data.fastPassPrice || fastPassPrice()
   const unit = ret?.novel ? "chapter" : "episode"
   const covering = ret?.covering?.coins
@@ -263,12 +259,12 @@ function CoinsBody({ data, offer, ret }: { data: CoinsData; offer: boolean; ret:
           onSubmit={(outcome) => void checkout.submit(outcome)}
           onReset={checkout.reset}
           starting={checkout.starting}
-          canSimulate={DEMO_MODE || !!data.simulator}
+          canSimulate={!!data.simulator}
         />
       </div>
 
       <div className={grid}>
-        <PurchaseHistory methods={data.methods} purchases={DEMO_MODE ? storePurchases : data.history} />
+        <PurchaseHistory methods={data.methods} purchases={data.history} />
         <CoinsFaq items={data.faq} />
       </div>
     </>

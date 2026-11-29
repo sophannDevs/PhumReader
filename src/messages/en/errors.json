@@ -20,7 +20,6 @@
     "title": "Something went wrong on our side",
     "body": "This isn’t your fault. Please try again in a moment. Your coins, unlocked episodes and library are safe.",
     "still": "Still not working. We’ve been notified and are on it. Try again in a minute.",
-    "ok": "Fixed. Taking you back…",
     "ref": "Reference",
     "copy": "Copy reference",
     "copied": "Reference copied",
@@ -35,8 +34,7 @@
       "Turn airplane mode off",
       "Turn Wi-Fi or mobile data off and on again",
       "Move closer to your router, or try another network"
-    ],
-    "simulate": "Simulate back online (demo)"
+    ]
   },
   "maintenance": {
     "title": "PhumiReader is getting an update",

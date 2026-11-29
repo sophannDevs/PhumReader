@@ -1,6 +1,5 @@
 "use client"
 
-import { CheckIcon } from "@/components/animate-ui/icons/check"
 import { SearchIcon } from "@/components/animate-ui/icons/search"
 import { useLocale } from "next-intl"
 import { useTranslations } from "@/i18n/translations"
@@ -12,20 +11,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { AdminOrder, AdminRefundRequest, AdminStuckPayment } from "@/lib/api/admin"
-import { DEMO_MODE } from "@/lib/api/config"
-import {
-  actions,
-  ADMIN_TODAY,
-  decisionKey,
-  useAdminQueues,
-  useOrders,
-  useRefundRequests,
-  useStuckPayments,
-  type PaymentMethod,
-  type RefundRequest,
-  type StuckPayment,
-} from "@/lib/admin"
-import { formatShortDate, formatTime, ictDate } from "@/lib/format"
+import { actions, decisionKey, useOrders, useRefundRequests, useStuckPayments, type PaymentMethod } from "@/lib/admin"
+import { formatShortDate, ictDate } from "@/lib/format"
 import { useAppStore } from "@/lib/store"
 
 /** `.ad-rf`: one order row; the actions wrap under it on phones. */
@@ -49,7 +36,7 @@ function useMethodLabel() {
 
 /**
  * /admin/payments (spec §22 Payments, screens 22-admin-payments): refund requests with eligibility (unused, double
- * charge, partly spent) and "Paid but no coins" with Add coins (demo: adds the coins to this device's wallet).
+ * charge, partly spent) and "Paid but no coins" with Add coins.
  * Real mode (V21-06): the readers' refund requests (Refund takes back the coins still unused, Decline asks for a reason the
  * reader sees on the receipt), "Paid but no coins" from PayWay reconciliation (Add coins), and below them every paid order
  * with a direct Refund for those whose coins are all unused. Each decision is sent after the Undo window.
@@ -59,142 +46,9 @@ export function AdminPayments() {
   return (
     <>
       <AdminHead title={t("nav_payments")} line={t("pay_line")} />
-      {DEMO_MODE ? (
-        <DemoPayments />
-      ) : (
-        <>
-          <RealRequests />
-          <RealStuck />
-          <RealOrders />
-        </>
-      )}
-    </>
-  )
-}
-
-function DemoPayments() {
-  const t = useTranslations("admin")
-  const locale = useLocale()
-  const queues = useAdminQueues()
-  const decide = useDecide()
-  const method = useMethodLabel()
-
-  if (queues.query.isPending) {
-    return (
-      <div className="flex flex-col gap-4" aria-hidden>
-        <Skeleton className="h-72 rounded-card" />
-        <Skeleton className="h-48 rounded-card" />
-      </div>
-    )
-  }
-  if (queues.query.isError) return <AdminError onRetry={() => void queues.query.refetch()} />
-
-  const pack = (coins: number, bonus: boolean) => t(bonus ? "packBonus" : "pack", { count: coins })
-  const when = (at: number) => {
-    const day = ictDate(at)
-    return day === ADMIN_TODAY ? t("todayAt", { time: formatTime(at, locale) }) : `${formatShortDate(day, locale)}, ${formatTime(at, locale)}`
-  }
-
-  const elig = (r: RefundRequest) =>
-    r.elig.kind === "unused" ? (
-      <Badge variant="brand">{t("elig_unused")}</Badge>
-    ) : r.elig.kind === "double" ? (
-      <Badge variant="brand">{t("elig_double")}</Badge>
-    ) : (
-      <Badge variant="warn">{t("elig_partial", { spent: r.elig.spent, unused: r.elig.unused })}</Badge>
-    )
-  const approveLabel = (r: RefundRequest) =>
-    r.elig.kind === "unused" ? t("rf_refund") : r.elig.kind === "double" ? t("rf_refundDuplicate") : t("rf_refundUnused", { count: r.elig.unused })
-
-  const refund = (r: RefundRequest) =>
-    decide({
-      key: decisionKey("refund", r.id),
-      queue: "payments",
-      action: "refund",
-      label: r.order,
-      toast: t("toast_refunded", { method: method(r.method) }),
-    })
-  const decline = (r: RefundRequest) =>
-    decide({ key: decisionKey("refund", r.id), queue: "payments", action: "decline", label: r.order, toast: t("toast_declined") })
-  const addCoins = (s: StuckPayment) =>
-    decide({
-      key: decisionKey("stuck", s.id),
-      queue: "payments",
-      action: "addCoins",
-      label: s.order,
-      // One device plays reader and admin in the demo: the coins land in this wallet.
-      apply: () => useAppStore.getState().addCoins(s.credit),
-      revert: () => useAppStore.getState().spendCoins(s.credit),
-      toast: t("toast_coinsAdded"),
-    })
-
-  return (
-    <>
-      <AdminCard title={t("rf_title")} titleId="ad-refunds">
-        {queues.refunds.length ? (
-          <ul className="m-0 list-none p-0">
-            {queues.refunds.map((r) => (
-              <Row
-                key={r.id}
-                fill
-                actions={
-                  <>
-                    <Button variant="brand" size="sm" onClick={() => refund(r)}>
-                      {approveLabel(r)}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => decline(r)}>
-                      {t("rf_decline")}
-                    </Button>
-                  </>
-                }
-              >
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[13px] leading-[18px] font-semibold">{r.order}</span>
-                  {elig(r)}
-                </span>
-                <span className="text-xs leading-4 text-muted-foreground">
-                  {r.user} · {pack(r.coins, r.bonus)} · {method(r.method)} · {formatShortDate(r.date, locale)}
-                </span>
-                <span className="text-xs leading-4">
-                  {"quote" in r.reason ? <span lang="en">“{r.reason.quote}”</span> : t("rf_reasonDouble")}
-                </span>
-              </Row>
-            ))}
-          </ul>
-        ) : (
-          <p className="py-3 text-[13px] leading-[18px] text-muted-foreground">{t("rf_empty")}</p>
-        )}
-      </AdminCard>
-      <AdminCard title={t("stuck_title")} titleId="ad-stuck" desc={t("stuck_desc")}>
-        {queues.stuck.length ? (
-          <ul className="m-0 list-none p-0">
-            {queues.stuck.map((s) => (
-              <Row
-                key={s.id}
-                actions={
-                  <Button variant={s.done ? "secondary" : "brand"} size="sm" disabled={s.done} onClick={() => addCoins(s)}>
-                    {s.done ? (
-                      <>
-                        <CheckIcon />
-                        {t("coinsAdded")}
-                      </>
-                    ) : (
-                      t("addCoins")
-                    )}
-                  </Button>
-                }
-              >
-                <span className="text-[13px] leading-[18px] font-semibold">{s.order}</span>
-                <span className="text-xs leading-4 text-muted-foreground">
-                  {s.user} · {pack(s.coins, s.bonus)} · {method(s.method)} · {when(s.at)}
-                </span>
-              </Row>
-            ))}
-          </ul>
-        ) : (
-          <p className="py-3 text-[13px] leading-[18px] text-muted-foreground">{t("stuck_empty")}</p>
-        )}
-      </AdminCard>
+      <RealRequests />
+      <RealStuck />
+      <RealOrders />
     </>
   )
 }

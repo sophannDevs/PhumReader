@@ -27,7 +27,6 @@ import { Num } from "@/i18n/num"
  * `closed` (real API, V21-02): the creator turned comments off, so there is no comment box, only a note.
  */
 export function CommentsSection({
-  kind,
   slug,
   variant = "page",
   count,
@@ -48,7 +47,7 @@ export function CommentsSection({
   const t = useTranslations("comments")
   const tr = useTranslations("reader")
   const user = useUser()
-  const thread = useCommentThread(kind, slug, t("now"))
+  const thread = useCommentThread(slug)
   const { comments, query } = thread
   const { visible, hidden, reveal } = useBlockedFilter(comments, (c) => c.name)
   const [draft, setDraft] = useState("")

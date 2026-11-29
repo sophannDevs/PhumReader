@@ -29,14 +29,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Link } from "@/i18n/navigation"
 import type { ReportAction } from "@/lib/api/admin"
-import { DEMO_MODE } from "@/lib/api/config"
 import {
   actions,
   decisionKey,
   fromApiReport,
   priorityOf,
   sortReports,
-  useAdminQueues,
   useOverview,
   useReports,
   type Priority,
@@ -56,7 +54,7 @@ const USER_ACTS = ["warn", "suspend", "dismiss"] as const
  * decided here. `total` is how many are open: the loaded ones, or the overview's count while more pages wait.
  */
 function useRealQueue() {
-  const list = useReports(DEMO_MODE ? undefined : "open")
+  const list = useReports("open")
   const overview = useOverview()
   const log = useAppStore((s) => s.adminLog)
   const [now] = useState(() => Date.now())
@@ -75,14 +73,13 @@ function useRealQueue() {
  * /admin/reports (spec §22 Reports, screens 22-admin-reports): urgent (violence, sexual) first, then high, then
  * normal, with priority filters; the selected report shows the content, the reporter's note and the account's
  * history; the decision (remove / remove and warn / suspend 7 days / no violation) has a 6-second Undo and updates
- * the reporter's status in their Settings (demo: the store's `reports`). Real mode reads and settles the API's open
+ * the reporter's status in their Settings. Reads and settles the API's open
  * reports (after the Undo window); an account report shows the account's name and status and offers warn / suspend 7
  * days / no violation (the API's `warn`, never `hide`).
  */
 export function AdminReports() {
   const t = useTranslations("admin")
   const params = useSearchParams()
-  const queues = useAdminQueues()
   const realQueue = useRealQueue()
   const reasonLabel = useReasonLabel()
   const text = useReportText()
@@ -91,20 +88,20 @@ export function AdminReports() {
   const [selId, setSelId] = useState<string | null>(() => params.get("id"))
   const detailRef = useRef<HTMLElement>(null)
 
-  const all = DEMO_MODE ? queues.reports : realQueue.items
-  const pending = DEMO_MODE ? queues.query.isPending : realQueue.list.isPending
-  const failed = DEMO_MODE ? queues.query.isError : realQueue.list.isError
-  const retry = () => void (DEMO_MODE ? queues.query.refetch() : realQueue.list.refetch())
+  const all = realQueue.items
+  const pending = realQueue.list.isPending
+  const failed = realQueue.list.isError
+  const retry = () => void realQueue.list.refetch()
 
   const count = (f: Filter) => (f === "all" ? all.length : all.filter((r) => priorityOf(r.reason) === f).length)
   const list = filter === "all" ? all : all.filter((r) => priorityOf(r.reason) === filter)
   const sel = list.find((r) => r.id === selId) ?? list[0]
 
-  const total = DEMO_MODE ? all.length : realQueue.total
+  const total = realQueue.total
   const head = <AdminHead title={t("nav_reports")} line={pending || failed ? undefined : t("rp_line", { count: total })} />
   // Real mode: the next 20 open reports (filters and counts cover the loaded ones).
   const more =
-    !DEMO_MODE && realQueue.list.hasNextPage ? (
+    realQueue.list.hasNextPage ? (
       <Button
         variant="outline"
         size="sm"

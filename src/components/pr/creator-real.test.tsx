@@ -113,7 +113,7 @@ describe("CreatorProfilePage (real API)", () => {
         return HttpResponse.json({ following: true })
       }),
     )
-    const { user } = renderUi(<CreatorProfilePage handle="dara-vann" name={null} ownerView={false} />)
+    const { user } = renderUi(<CreatorProfilePage handle="dara-vann" ownerView={false} />)
     expect(await screen.findByRole("heading", { level: 1, name: "Dara Vann" })).toBeInTheDocument()
     expect(screen.getByText("I draw maps.")).toBeInTheDocument()
     expect(screen.getByText("41")).toBeInTheDocument()
@@ -132,7 +132,7 @@ describe("CreatorProfilePage (real API)", () => {
         return HttpResponse.json({ caseNumber: 20490, accusedId: "c-1", accusedName: "Dara Vann" }, { status: 202 })
       }),
     )
-    const { user } = renderUi(<CreatorProfilePage handle="dara-vann" name={null} ownerView={false} />)
+    const { user } = renderUi(<CreatorProfilePage handle="dara-vann" ownerView={false} />)
     await user.click(await screen.findByRole("button", { name: "Report" }))
     const dialog = await screen.findByRole("dialog", { name: "Report account" })
     await user.click(within(dialog).getByRole("radio", { name: /Harassment or bullying/ }))
@@ -145,7 +145,7 @@ describe("CreatorProfilePage (real API)", () => {
   it("has no Report or Block on the viewer's own public profile", async () => {
     signIn()
     server.use(http.get(`${API}/creators/dara-vann`, () => HttpResponse.json(profile({ owner: true }))))
-    renderUi(<CreatorProfilePage handle="dara-vann" name={null} ownerView={false} />)
+    renderUi(<CreatorProfilePage handle="dara-vann" ownerView={false} />)
     expect(await screen.findByRole("heading", { level: 1, name: "Dara Vann" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Report" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Block" })).not.toBeInTheDocument()
@@ -158,7 +158,7 @@ describe("CreatorProfilePage (real API)", () => {
       http.get(`${API}/creators/dara-vann`, () => HttpResponse.json(profile())),
       http.post(`${API}/users/c-1/report`, () => apiError(429, "too_many_reports")),
     )
-    const { user } = renderUi(<CreatorProfilePage handle="dara-vann" name={null} ownerView={false} />)
+    const { user } = renderUi(<CreatorProfilePage handle="dara-vann" ownerView={false} />)
     await user.click(await screen.findByRole("button", { name: "Report" }))
     const dialog = await screen.findByRole("dialog", { name: "Report account" })
     await user.click(within(dialog).getByRole("radio", { name: /Spam or fake account/ }))
@@ -170,7 +170,7 @@ describe("CreatorProfilePage (real API)", () => {
 
   it("is a 404 page for a handle nobody has", async () => {
     server.use(http.get(`${API}/creators/nobody`, () => apiError(404, "creator_not_found")))
-    renderUi(<CreatorProfilePage handle="nobody" name={null} ownerView={false} />)
+    renderUi(<CreatorProfilePage handle="nobody" ownerView={false} />)
     expect(await screen.findByText(/Page not found|Error 404/)).toBeInTheDocument()
   })
 
@@ -188,7 +188,7 @@ describe("CreatorProfilePage (real API)", () => {
         return HttpResponse.json(current)
       }),
     )
-    const { user } = renderUi(<CreatorProfilePage handle="dara-vann" name={null} ownerView />)
+    const { user } = renderUi(<CreatorProfilePage handle="dara-vann" ownerView />)
     await user.click(await screen.findByRole("button", { name: "Edit profile" }))
     const bio = screen.getByLabelText("Bio")
     await user.clear(bio)

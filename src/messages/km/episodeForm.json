@@ -11,8 +11,6 @@
   "seriesMissingText": "វាអាចជាសេចក្តីព្រាង ឬមិនមែនជារឿងរបស់អ្នក។ សូមជ្រើសរើសរឿងពីផ្ទាំងអ្នកនិពន្ធ។",
   "backToDashboard": "ត្រឡប់ទៅផ្ទាំងអ្នកនិពន្ធ",
   "backToSeries": "ត្រឡប់ទៅរឿង",
-  "episodeMissingTitle": "រកមិនឃើញភាគ",
-  "episodeMissingText": "វាអាចត្រូវបានលុប ឬតំណមិនត្រឹមត្រូវ។",
   "panelName": "រូបភាព {n}",
   "fixBeforePublishing": "{count, plural, one {សូមកែ # ចំណុច មុនពេលបង្ហោះ} other {សូមកែ # ចំណុច មុនពេលបង្ហោះ}}",
   "errTitle": "សូមបញ្ចូលចំណងជើង{unit, select, novel {ភាគ} other {ភាគ}}។",

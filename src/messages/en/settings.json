@@ -120,8 +120,6 @@
   "download": "Download your data",
   "downloadHint": "Get a copy of your library, comments and purchases.",
   "requestDownload": "Request download",
-  "preparing": "Preparing…",
-  "downloadSent": "We’ll email you a download link",
   "coinsHint": "{count} coins · Payment details are kept by the payment provider, not PhumiReader.",
   "history": "Purchase history",
   "logoutAll": "Log out everywhere",

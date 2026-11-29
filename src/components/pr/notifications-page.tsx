@@ -1,6 +1,5 @@
 "use client"
 
-import { useQuery } from "@tanstack/react-query"
 import { CircleAlertIcon as AlertCircleIcon } from "@/components/animate-ui/icons/circle-alert"
 import { BellIcon } from "@/components/animate-ui/icons/bell"
 import { CheckIcon } from "@/components/animate-ui/icons/check"
@@ -19,14 +18,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { demoData, type DemoNotification, type NotificationGroup, type NotificationKind } from "@/data"
+import type { NotificationGroup, NotificationKind } from "@/data"
 import { useDigits } from "@/i18n/local-digits"
 import { Link, usePathname, useRouter } from "@/i18n/navigation"
 import { ApiError } from "@/lib/api/client"
-import { DEMO_MODE } from "@/lib/api/config"
-import { notificationKeys } from "@/lib/api/keys"
-import { withDemo } from "@/lib/demo-api"
-import { formatDate, formatShortDate, formatTime, ictDate, localDigits, today, weekdayOf } from "@/lib/format"
+import { formatDate, formatShortDate, formatTime, ictDate, localDigits, weekdayOf } from "@/lib/format"
 import { useFailed } from "@/lib/me"
 import {
   API_TAB,
@@ -41,9 +37,7 @@ import {
   useSaveAlertPrefs,
   useUnreadCountQuery,
 } from "@/lib/notifications"
-import { useDemoFlag } from "@/lib/queries"
-import { seriesHref } from "@/lib/routes"
-import { type NotifPrefs, useAppStore, useHydrated, useUser, visibleNotifications } from "@/lib/store"
+import { type NotifPrefs, useAppStore, useHydrated, useUser } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 
@@ -51,15 +45,14 @@ import { Effect } from "@animate-ui/react/primitives/effects/effect"
  * Notifications (spec §13, prototype Notifications/): the inbox (tabs, Today / This week / Earlier groups, unread dot,
  * open = mark read + go where the item is about, mark read / unread, remove with Undo, mark all as read) and the
  * alert settings (push / email per type, quiet hours in ICT, daily digest; saved at once).
- * Demo mode: the demo items and the store (`notifRead`, `notifGone`, `notifPrefs`). Real mode (V21-03): each tab from
- * GET /me/notifications with "Load more", the text written here from each item's type and values, the unread count
+ * Each tab comes from GET /me/notifications with "Load more", the text written here from each item's type and values, the unread count
  * shared with the header bell (src/lib/notifications.ts), and the alert settings of the account (/me/settings).
  */
 
 type Tab = keyof typeof API_TAB
 type PrefKey = "update" | "fastpass" | "comment" | "coins" | "news"
 
-/** One row of the inbox, from a demo item or an API item. */
+/** One row of the inbox, from an API item. */
 type Row = {
   id: string
   kind: NotificationKind
@@ -70,15 +63,13 @@ type Row = {
   /** "9:12 AM", "Mon", "Oct 28" in the page's language */
   time: string
   href: string
-  /** Real mode: the API's item (for the actions) */
-  item?: NotificationItem
+  /** The API's item (for the actions) */
+  item: NotificationItem
 }
 
-const KIND_OF_TAB: Partial<Record<Tab, NotificationKind>> = { updates: "update", comments: "comment", coins: "coins" }
 const GROUPS: NotificationGroup[] = ["Today", "This week", "Earlier"]
 const GROUP_KEY: Record<NotificationGroup, string> = { Today: "today", "This week": "thisWeek", Earlier: "earlier" }
 const PREF_ROWS: PrefKey[] = ["update", "fastpass", "comment", "coins", "news"]
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 const ICON_TILE: Record<NotificationKind, string> = {
   update: "bg-brand-soft text-brand-ink",
@@ -99,13 +90,6 @@ function KindIcon({ kind }: { kind: NotificationKind }) {
       {kind === "update" ? <PlayIcon className="size-3.5 fill-current" /> : kind === "comment" ? "“" : kind === "coins" ? "C" : "i"}
     </span>
   )
-}
-
-/** Demo: where a notification leads: Coins for payments, the series by title, else Home. */
-function hrefOf(n: DemoNotification): string {
-  if (n.kind === "coins") return "/coins"
-  const s = n.series ? demoData.series.find((x) => x.title === n.series) : undefined
-  return s ? seriesHref(s) : "/"
 }
 
 const MINUTE = 60_000
@@ -203,7 +187,6 @@ export function NotificationsPage() {
   const pathname = usePathname()
   const user = useUser()
   const hydrated = useHydrated()
-  const flag = useDemoFlag()
   const undoBar = useUndo()
   const digits = useDigits()
   const failedAction = useFailed()
@@ -211,34 +194,13 @@ export function NotificationsPage() {
   const now = useNow()
   const [tab, setTab] = useState<Tab>("all")
 
-  // Demo: the store's items behind a fake load, so ?demo=empty / error / slow show every state.
-  const notifRead = useAppStore((s) => s.notifRead)
-  const notifGone = useAppStore((s) => s.notifGone)
-  const demo = useQuery({
-    queryKey: notificationKeys.demo(flag),
-    queryFn: () => withDemo(() => true, { empty: () => false }),
-    enabled: DEMO_MODE,
-  })
-  // Real: the tab from the API; the unread count is the bell's.
+  // The tab from the API; the unread count is the bell's.
   const inbox = useInbox(API_TAB[tab])
   const unreadQuery = useUnreadCountQuery()
   const actions = useInboxActions()
 
-  const loading = !hydrated || (DEMO_MODE ? demo.isPending : !!user && (inbox.query.isPending || now === null))
-  const failed = DEMO_MODE ? demo.isError : inbox.query.isLoadingError
-
-  /** "9:12 AM", "Mon", "Oct 28" from the demo data, in the page's language. */
-  function demoTime(time: string): string {
-    const clock = /^(\d{1,2}):(\d{2}) (AM|PM)$/.exec(time)
-    if (clock) return locale === "km" ? `${localDigits(`${clock[1]}:${clock[2]}`, "km")} ${t(clock[3] === "AM" ? "am" : "pm")}` : time
-    if (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(time)) return t(`days.${time}`)
-    const date = /^([A-Z][a-z]{2}) (\d{1,2})$/.exec(time)
-    if (date && MONTHS.includes(date[1])) {
-      const iso = `${today.slice(0, 4)}-${String(MONTHS.indexOf(date[1]) + 1).padStart(2, "0")}-${date[2].padStart(2, "0")}`
-      return formatShortDate(iso, locale)
-    }
-    return time
-  }
+  const loading = !hydrated || (!!user && (inbox.query.isPending || now === null))
+  const failed = inbox.query.isLoadingError
 
   /** An API item's time in Cambodia time: the clock today, the weekday this week, else the date (with the year when not this year). */
   function apiTime(at: number, group: NotificationGroup): string {
@@ -248,49 +210,28 @@ export function NotificationsPage() {
     return iso.slice(0, 4) === ictDate(now ?? at).slice(0, 4) ? formatShortDate(iso, locale) : formatDate(iso, locale)
   }
 
-  let rows: Row[]
-  let unread: number | undefined
-  let demoIds: string[] = []
-  if (DEMO_MODE) {
-    const all = demo.data === true ? visibleNotifications({ notifRead, notifGone }) : []
-    demoIds = all.map((n) => n.id)
-    unread = all.filter((n) => !n.read).length
-    rows = all
-      .filter((n) => (tab === "unread" ? !n.read : KIND_OF_TAB[tab] ? n.kind === KIND_OF_TAB[tab] : true))
-      .map((n) => ({ id: n.id, kind: n.kind, group: n.when, read: n.read, title: n.title, body: n.body, time: demoTime(n.time), href: hrefOf(n) }))
-  } else {
-    unread = unreadQuery.data
-    rows = inbox.items
-      // Marked read here: it leaves Unread at once (the API's list follows on the next load).
-      .filter((x) => tab !== "unread" || !x.read)
-      .map((x) => {
-        const at = Date.parse(x.createdAt)
-        const group = inboxGroup(at, now ?? at)
-        return { id: x.id, kind: kindOf(x), group, read: x.read, ...itemText(x), time: apiTime(at, group), href: notificationHref(x), item: x }
-      })
-  }
+  const unread = unreadQuery.data
+  const rows: Row[] = inbox.items
+    // Marked read here: it leaves Unread at once (the API's list follows on the next load).
+    .filter((x) => tab !== "unread" || !x.read)
+    .map((x) => {
+      const at = Date.parse(x.createdAt)
+      const group = inboxGroup(at, now ?? at)
+      return { id: x.id, kind: kindOf(x), group, read: x.read, ...itemText(x), time: apiTime(at, group), href: notificationHref(x), item: x }
+    })
   const groups = GROUPS.map((g) => ({ g, items: rows.filter((n) => n.group === g) })).filter((x) => x.items.length > 0)
 
   function open(row: Row) {
-    if (!row.read) {
-      if (row.item) void actions.setRead(row.item, true).catch(() => undefined)
-      else useAppStore.getState().setNotifRead(row.id, true)
-    }
+    if (!row.read) void actions.setRead(row.item, true).catch(() => undefined)
     router.push(row.href)
   }
 
   function toggleRead(row: Row) {
-    if (row.item) void actions.setRead(row.item, !row.read).catch(failedAction)
-    else useAppStore.getState().setNotifRead(row.id, !row.read)
+    void actions.setRead(row.item, !row.read).catch(failedAction)
   }
 
   function remove(row: Row) {
     const item = row.item
-    if (!item) {
-      useAppStore.getState().removeNotif(row.id)
-      undoBar.show(t("removed"), () => useAppStore.getState().restoreNotif(row.id))
-      return
-    }
     undoBar.show(t("removed"), () => void actions.restore(item).catch(failedAction))
     void actions.remove(item).catch((error: unknown) => {
       undoBar.dismiss()
@@ -299,11 +240,6 @@ export function NotificationsPage() {
   }
 
   function markAll() {
-    if (DEMO_MODE) {
-      useAppStore.getState().markAllNotifRead(demoIds)
-      toast.success(t("allRead"))
-      return
-    }
     actions.readAll().then(() => toast.success(t("allRead")), failedAction)
   }
 
@@ -393,7 +329,7 @@ export function NotificationsPage() {
                     title={t("errorTitle")}
                     text={t("errorText")}
                     action={
-                      <Button animateIcon variant="outline" size="sm" onClick={() => void (DEMO_MODE ? demo.refetch() : inbox.query.refetch())}>
+                      <Button animateIcon variant="outline" size="sm" onClick={() => void inbox.query.refetch()}>
                         <RefreshCwIcon className="size-3.5" />
                         {t("tryAgain")}
                       </Button>
@@ -471,7 +407,7 @@ export function NotificationsPage() {
                         </ul>
                       </div>
                     ))}
-                    {!DEMO_MODE && inbox.query.hasNextPage ? (
+                    {inbox.query.hasNextPage ? (
                       <Button variant="outline" className="self-center" loading={inbox.query.isFetchingNextPage} onClick={loadMore}>
                         {t("loadMore")}
                       </Button>
@@ -498,7 +434,7 @@ export function NotificationsPage() {
 
 /**
  * Push / email per alert type, quiet hours and the daily digest; every change is saved at once (`saveAlertPrefs`):
- * demo to the store, real mode to the account (only what changed). A failed save puts the switch back and says so.
+ * the store when signed out, the account otherwise (only what changed). A failed save puts the switch back and says so.
  */
 function AlertSettings() {
   const t = useTranslations("notifications")
@@ -508,9 +444,9 @@ function AlertSettings() {
   const save = useSaveAlertPrefs()
   const [status, setStatus] = useState<"idle" | "saved" | "failed">("idle")
 
-  const prefs: NotifPrefs = !DEMO_MODE && account.data ? prefsFromApi(account.data.notifications) : storePrefs
-  const loading = !DEMO_MODE && account.isPending
-  const failed = !DEMO_MODE && account.isLoadingError
+  const prefs: NotifPrefs = account.data ? prefsFromApi(account.data.notifications) : storePrefs
+  const loading = account.isPending
+  const failed = account.isLoadingError
 
   function change(patch: Partial<NotifPrefs>) {
     save(patch).then(

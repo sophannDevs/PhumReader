@@ -7,17 +7,14 @@ import { toast } from "sonner"
 import type { ContinueView } from "@/data/selectors"
 import type { Series } from "@/data/types"
 import { usePathname } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { ApiError } from "@/lib/api/client"
 import * as real from "@/lib/api/me"
 import { formatCount, parseCount } from "@/lib/format"
-import { useDemoFlag } from "@/lib/queries"
-import { likeKey, useAppStore, useHydrated, useUser } from "@/lib/store"
+import { useAppStore, useHydrated, useUser } from "@/lib/store"
 
 /**
  * What the signed-in reader did: subscriptions, follows, likes, bookmarks, reading progress and
- * unlocks. Each hook reads and writes the demo's store in demo mode (`NEXT_PUBLIC_DEMO=1`) and
- * the real API otherwise, with the same result shape, so the components do not care which.
+ * unlocks. Each hook reads and writes the API (signed-out readers see the empty state, or are asked to log in).
  * Query keys carry the account's email, so one account never sees another's cached data.
  */
 
@@ -66,15 +63,11 @@ export type SeriesViewer = {
 /** The reader's reading marks in this series (read marks, unlocks, follow). */
 export function useSeriesViewer(series: Pick<Series, "id" | "slug" | "creator">): SeriesViewer {
   const email = useAccountEmail()
-  const storeLastRead = useAppStore((s) => s.lastRead[series.id] ?? 0)
-  const storeUnlocked = useAppStore((s) => s.unlocked[series.id])
-  const storeFollowing = useAppStore((s) => s.follows.includes(series.creator))
   const query = useQuery({
     queryKey: meKeys.viewer(email ?? "", series.slug),
     queryFn: () => real.fetchViewer(series.slug),
-    enabled: !DEMO_MODE && !!email,
+    enabled: !!email,
   })
-  if (DEMO_MODE) return { lastRead: storeLastRead, unlocked: storeUnlocked, followingCreator: storeFollowing }
   const v = email ? query.data : undefined
   return { lastRead: v?.lastRead ?? 0, unlocked: v?.unlocked, followingCreator: v?.followingCreator ?? false }
 }
@@ -85,7 +78,7 @@ export function useSubscriptions() {
   return useQuery({
     queryKey: meKeys.subscriptions(email ?? ""),
     queryFn: real.fetchSubscriptions,
-    enabled: !DEMO_MODE && !!email,
+    enabled: !!email,
   })
 }
 
@@ -95,7 +88,7 @@ export function useFollowedCreators() {
   return useQuery({
     queryKey: meKeys.follows(email ?? ""),
     queryFn: real.fetchFollows,
-    enabled: !DEMO_MODE && !!email,
+    enabled: !!email,
   })
 }
 
@@ -106,18 +99,12 @@ export function useSubscribe(series: Series) {
   const qc = useQueryClient()
   const askToLogin = useAskToLogin()
   const failed = useFailed()
-  const stored = useAppStore((s) => s.subscriptions.includes(series.id))
   const list = useSubscriptions().data
-  const subscribed = DEMO_MODE ? stored : !!email && !!list?.some((s) => s.id === series.id)
+  const subscribed = !!email && !!list?.some((s) => s.id === series.id)
 
   async function toggle() {
     const next = !subscribed
     const say = () => toast.success(next ? tt("subscribed", { title: series.title }) : tt("unsubscribed"))
-    if (DEMO_MODE) {
-      useAppStore.getState().toggleSubscription(series.id)
-      say()
-      return
-    }
     if (!email) return askToLogin()
     const key = meKeys.subscriptions(email)
     await qc.cancelQueries({ queryKey: key })
@@ -151,11 +138,6 @@ export function useFollow(series: Pick<Series, "id" | "slug" | "creator">, creat
   async function toggle() {
     const next = !following
     const say = () => toast.success(tt(next ? "followed" : "unfollowed", { name: series.creator }))
-    if (DEMO_MODE) {
-      useAppStore.getState().toggleFollow(series.creator)
-      say()
-      return
-    }
     if (!email) return askToLogin()
     if (!creatorId) return
     const key = meKeys.viewer(email, series.slug)
@@ -194,23 +176,17 @@ export function useEpisodeReactions({ series, n, kind, likes }: { series: Series
   const qc = useQueryClient()
   const askToLogin = useAskToLogin()
   const failed = useFailed()
-  const likedKey = likeKey.episode(series.id, n)
-  const markKey = likeKey.bookmark(series.id, n)
-  const storeLiked = useAppStore((s) => !!s.likes[likedKey])
-  const storeMarked = useAppStore((s) => !!s.likes[markKey])
-  const flag = useDemoFlag()
   const cacheKey = [kind === "novel" ? "chapter" : "episode", series.slug, n] as const
   const marks = useQuery<{ viewer?: Marks } | null>({
-    queryKey: [...cacheKey, flag],
+    queryKey: [...cacheKey],
     // Always cached by the page that shows the episode; never fetched from here.
     queryFn: () => Promise.reject(new Error("not cached")),
     enabled: false,
   }).data?.viewer
 
-  const liked = DEMO_MODE ? storeLiked : !!email && !!marks?.liked
-  const bookmarked = DEMO_MODE ? storeMarked : !!email && !!marks?.bookmarked
-  // The demo adds the reader's like to the shown total; the API's total already has it.
-  const likeCount = parseCount(likes) + (DEMO_MODE && liked ? 1 : 0)
+  const liked = !!email && !!marks?.liked
+  const bookmarked = !!email && !!marks?.bookmarked
+  const likeCount = parseCount(likes)
 
   /** Writes the new marks (and like total) into the cached episode. */
   function patch(next: Partial<Marks>, total?: number) {
@@ -224,7 +200,6 @@ export function useEpisodeReactions({ series, n, kind, likes }: { series: Series
   }
 
   async function toggleLike() {
-    if (DEMO_MODE) return useAppStore.getState().toggleLike(likedKey)
     if (!email) return askToLogin()
     const next = !liked
     patch({ liked: next }, Math.max(0, likeCount + (next ? 1 : -1)))
@@ -240,10 +215,6 @@ export function useEpisodeReactions({ series, n, kind, likes }: { series: Series
   async function toggleBookmark() {
     const next = !bookmarked
     const say = () => toast.success(tt(next ? "bookmarked" : "bookmarkRemoved"))
-    if (DEMO_MODE) {
-      useAppStore.getState().toggleLike(markKey)
-      return say()
-    }
     if (!email) return askToLogin()
     patch({ bookmarked: next })
     try {
@@ -261,8 +232,7 @@ export function useEpisodeReactions({ series, n, kind, likes }: { series: Series
 // ---------------------------------------------------------------- reading progress
 
 /**
- * Records that the reader opened an episode (demo: the "read" mark; real API: Continue reading
- * and the read marks), and `finishRef` for the end of the episode: once it scrolls into view the
+ * Records that the reader opened an episode (Continue reading and the read marks), and `finishRef` for the end of the episode: once it scrolls into view the
  * episode counts as 100% read.
  */
 export function useRecordReading(series: Series, n: number, active: boolean) {
@@ -294,7 +264,6 @@ export function useRecordReading(series: Series, n: number, active: boolean) {
   const opened = useRef<string | null>(null)
   useEffect(() => {
     if (!active) return
-    if (DEMO_MODE) return useAppStore.getState().markRead(series.id, n)
     const id = `${email}:${series.slug}:${n}`
     if (!email || opened.current === id) return
     opened.current = id
@@ -307,7 +276,7 @@ export function useRecordReading(series: Series, n: number, active: boolean) {
     (el: HTMLElement | null) => {
       observer.current?.disconnect()
       observer.current = null
-      if (!el || DEMO_MODE || !active) return
+      if (!el || !active) return
       observer.current = new IntersectionObserver((entries) => {
         if (finished.current || !entries.some((e) => e.isIntersecting)) return
         finished.current = true
@@ -322,14 +291,13 @@ export function useRecordReading(series: Series, n: number, active: boolean) {
 
 // ---------------------------------------------------------------- Continue reading on Home
 
-/** The Home page's Continue reading: the demo's entries, or the reader's own history (real API). */
-export function useContinueEntries(demoEntries: ContinueView[]): ContinueView[] {
+/** The Home page's Continue reading: the reader's own history (the API). */
+export function useContinueEntries(): ContinueView[] {
   const email = useAccountEmail()
   const history = useQuery({
     queryKey: meKeys.history(email ?? ""),
     queryFn: real.fetchHistory,
-    enabled: !DEMO_MODE && !!email,
+    enabled: !!email,
   })
-  if (DEMO_MODE) return demoEntries
   return email ? (history.data ?? []).slice(0, 4) : []
 }

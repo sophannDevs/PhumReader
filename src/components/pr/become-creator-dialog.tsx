@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslations } from "@/i18n/translations"
-import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -12,12 +11,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Link } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { fieldErrors, retryAfterSeconds } from "@/lib/api/errors"
 import { useBecomeCreator } from "@/lib/creator"
-import { withDemo } from "@/lib/demo-api"
-import { creatorHandle } from "@/lib/routes"
-import { useAppStore, useUser } from "@/lib/store"
+import { useUser } from "@/lib/store"
 import { useRestoreFocus } from "@/lib/use-restore-focus"
 import { useWaitText } from "@/lib/use-wait-text"
 
@@ -26,22 +22,6 @@ const schema = z.object({
   terms: z.boolean().refine((v) => v, "termsRequired"),
 })
 type Values = z.infer<typeof schema>
-
-/** Demo: the account gets the CREATOR role on this device (and a profile name when the pen name differs). */
-async function becomeCreatorDemo(penName: string) {
-  await withDemo(() => undefined)
-  const s = useAppStore.getState()
-  const u = s.user
-  if (!u) return
-  const roles = [...new Set([...(u.roles ?? ["READER"]), "CREATOR"])]
-  s.login({ ...u, roles })
-  const account = s.accounts.find((a) => a.email.toLowerCase() === u.email.toLowerCase())
-  if (account) s.addAccount({ ...account, roles })
-  const name = penName.trim()
-  if (name !== u.name) {
-    s.setProfile({ name, location: s.profile?.location ?? "", bio: s.profile?.bio ?? "", handle: creatorHandle(u.name) })
-  }
-}
 
 /**
  * Accept the Creator terms and choose a pen name. Real API: POST /creator (then the session refreshes for the
@@ -55,7 +35,6 @@ export function BecomeCreatorDialog({ open, onOpenChange, onDone }: { open: bool
   const restoreFocus = useRestoreFocus()
   const user = useUser()
   const become = useBecomeCreator()
-  const [demoPending, setDemoPending] = useState(false)
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { penName: user?.name ?? "", terms: false },
@@ -69,18 +48,6 @@ export function BecomeCreatorDialog({ open, onOpenChange, onDone }: { open: bool
   }
 
   async function submit(values: Values) {
-    if (DEMO_MODE) {
-      setDemoPending(true)
-      try {
-        await becomeCreatorDemo(values.penName)
-        done()
-      } catch {
-        toast.error(ts("errorTitle"), { description: ts("errorDescription"), duration: 5000 })
-      } finally {
-        setDemoPending(false)
-      }
-      return
-    }
     become.mutate(values.penName, {
       onSuccess: done,
       onError: (error) => {
@@ -157,7 +124,7 @@ export function BecomeCreatorDialog({ open, onOpenChange, onDone }: { open: bool
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {t("cancel")}
             </Button>
-            <Button type="submit" variant="brand" loading={become.isPending || demoPending}>
+            <Button type="submit" variant="brand" loading={become.isPending}>
               {t("becomeSubmit")}
             </Button>
           </DialogFooter>

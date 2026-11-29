@@ -5,7 +5,6 @@ import type { ListEpisode } from "@/components/layout/episode-list-popover"
 import { useSeriesUnlock } from "@/components/pr/series-unlock"
 import { episodePrice, type Episode, type Series } from "@/data"
 import { useRouter } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { useEpisodes } from "@/lib/queries"
 import { readerHref } from "@/lib/routes"
 import { useRecordReading, useSeriesViewer } from "@/lib/me"
@@ -28,7 +27,7 @@ export function arrowStep(e: KeyboardEvent): -1 | 0 | 1 {
  * Shared by the comic and novel readers: records reading progress, moves between episodes / chapters (a locked one
  * opens the UnlockDialog instead of navigating), binds ← / → (unless `keys` is false, e.g. the comic's page-by-page
  * mode), and says whether this episode is locked (`locked`: the reader shows its Fast Pass lock screen).
- * Demo: locked = a Fast Pass episode not unlocked in the store. Real API: the episode answered 402 (`lockedByApi`).
+ * `lockedByApi`: the episode answered 402 (a Fast Pass episode not unlocked).
  */
 export function useReaderNav(series: Series, n: number, total: number, opts: { keys?: boolean; lockedByApi?: boolean } = {}) {
   const router = useRouter()
@@ -41,9 +40,8 @@ export function useReaderNav(series: Series, n: number, total: number, opts: { k
 
   const list = episodes.data ?? []
   const isLocked = (e: Episode) => e.access === "fastpass" && !unlocked?.includes(e.n)
-  const here = list.find((x) => x.n === n)
   // A locked episode opened by URL never shows its pages: the reader shows the lock screen instead.
-  const locked = DEMO_MODE ? hydrated && !!here && isLocked(here) : !!opts.lockedByApi
+  const locked = !!opts.lockedByApi
   // Held back until the store and the episode list are known.
   const gated = !hydrated || episodes.isPending
 

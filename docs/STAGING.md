@@ -73,8 +73,8 @@ so each new address needs a new Vercel deploy. For a stable address use a free n
 Hobby is for non-commercial use: fine for a test, not for launch.
 
 1. vercel.com > Add New > Project > import the GitHub repository (root directory = the repo root).
-2. Environment variables (Production): `BACKEND_URL` = the tunnel address (no trailing slash); leave
-   `NEXT_PUBLIC_DEMO` unset (real API) or set it to `1` to publish the old demo that needs no API at all.
+2. Environment variables (Production): `BACKEND_URL` = the tunnel address (no trailing slash). The site always uses the
+   real API; there is no demo build any more.
 3. Deploy. The site is `https://<project>.vercel.app`. Put that exact address in `FRONTEND_URL` in
    `backend/.env.staging` and restart the API (links in emails and the Google / Facebook redirect use it).
 

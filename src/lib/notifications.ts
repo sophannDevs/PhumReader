@@ -12,18 +12,16 @@ import { useCallback, useMemo, useRef } from "react"
 import { notificationKindOfApi, type NotificationGroup, type NotificationKind } from "@/data"
 import * as account from "@/lib/api/account"
 import type { Schemas } from "@/lib/api/client"
-import { DEMO_MODE } from "@/lib/api/config"
 import { meKeys, notificationKeys } from "@/lib/api/keys"
 import * as api from "@/lib/api/notifications"
 import { ictDate } from "@/lib/format"
 import { useAccountEmail } from "@/lib/me"
 import { readerHref, seriesHref } from "@/lib/routes"
-import { type NotifPrefs, useAppStore, useDemoUnreadCount } from "@/lib/store"
+import { type NotifPrefs, useAppStore } from "@/lib/store"
 
 /**
  * The in-app inbox (V21-03) and the alert settings, for the Notifications page, the header bell and Settings.
- * Demo mode (`NEXT_PUBLIC_DEMO=1`) keeps the demo items and the store (`notifRead`, `notifGone`, `notifPrefs`);
- * real mode uses `GET /me/notifications`, the unread count, the read / remove / restore calls and the account's
+ * Uses `GET /me/notifications`, the unread count, the read / remove / restore calls and the account's
  * `notifications` settings. The bell and the page share one cache (`notificationKeys`), so every change on the page
  * updates the bell at once, and both ask the API again on window focus and every 60 s (a second browser catches up).
  */
@@ -41,18 +39,16 @@ export function useUnreadCountQuery() {
   return useQuery({
     queryKey: notificationKeys.unread(email ?? ""),
     queryFn: api.fetchUnreadCount,
-    enabled: !DEMO_MODE && !!email,
+    enabled: !!email,
     refetchOnWindowFocus: "always",
     refetchInterval: INBOX_REFRESH_MS,
   })
 }
 
-/** The bell's number: the demo's unread items, or the API's unread count (0 while it loads or when logged out). */
+/** The bell's number: the API's unread count (0 while it loads or when logged out). */
 export function useUnreadCount(): number {
-  const demo = useDemoUnreadCount()
   const real = useUnreadCountQuery()
   const email = useAccountEmail()
-  if (DEMO_MODE) return demo
   return email ? (real.data ?? 0) : 0
 }
 
@@ -88,7 +84,7 @@ export function useInbox(tab: api.InboxTab) {
     queryFn: ({ pageParam }) => api.fetchNotifications(tab, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    enabled: !DEMO_MODE && !!email,
+    enabled: !!email,
     refetchOnWindowFocus: "always",
     refetchInterval: INBOX_REFRESH_MS,
   })
@@ -344,18 +340,18 @@ export function useAccountSettings(load = true) {
   return useQuery({
     queryKey: meKeys.settings(email ?? ""),
     queryFn: account.fetchSettings,
-    enabled: load && !DEMO_MODE && !!email,
+    enabled: load && !!email,
     staleTime: Infinity,
   })
 }
 
 /**
- * Changes alert settings at once (the store and, in real mode, the cached account settings) and saves them: demo to
- * the store only; real mode PATCHes `/me/settings` with only what changed and keeps the account's answer. When the
+ * Changes alert settings at once (the store and the cached account settings) and saves them: signed out, to
+ * the store only; signed in, PATCHes `/me/settings` with only what changed and keeps the account's answer. When the
  * save fails, the changed settings go back to what they were and the promise rejects.
  */
 export async function saveAlertPrefs(qc: QueryClient, email: string | undefined, patch: Partial<NotifPrefs>): Promise<void> {
-  if (DEMO_MODE || !email) {
+  if (!email) {
     useAppStore.getState().setNotifPrefs(patch)
     return
   }

@@ -41,7 +41,7 @@ export function TopComments({
   const t = useTranslations("reader")
   const tc = useTranslations("comments")
   const user = useUser()
-  const data = useCommentThreads(series, `${series.slug}:${episode.n}`)
+  const data = useCommentThreads(`${series.slug}:${episode.n}`)
   const blocked = useAppStore((s) => s.blocked)
   const { visible, hidden, reveal } = useBlockedFilter(data.threads, (c) => c.name)
   const [draft, setDraft] = useState("")

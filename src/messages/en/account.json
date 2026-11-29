@@ -1,7 +1,6 @@
 {
   "email": "Email",
   "verified": "Verified",
-  "emailHelp": "To change your email, contact Help.",
   "emailChangeHint": "We’ll send a code to the new address.",
   "changeEmail": "Change email",
   "changeEmailDesc": "We'll send a 6-digit code to the new address.",
@@ -15,8 +14,6 @@
   "sameEmail": "That is already your email.",
   "changePhoto": "Change photo",
   "removePhoto": "Remove",
-  "photoHint": "JPG or PNG, up to 2 MB",
-  "photoDemo": "Photo uploads work with a real account, not in the demo.",
   "avatarHint": "Square JPG or PNG, at least 200 px wide, up to 20 MB.",
   "avatarSaved": "Profile picture saved",
   "avatarRemoved": "Profile picture removed",
@@ -26,7 +23,6 @@
   "photoNotSquare": "Use a square image.",
   "photoFailed": "The photo didn’t upload. Try again.",
   "password": "Password",
-  "passwordAge": "Last changed 3 months ago",
   "changePassword": "Change password",
   "changePasswordDesc": "Your other devices will be signed out.",
   "currentPassword": "Current password",
@@ -40,7 +36,6 @@
   "pwSame": "Choose a password you haven’t used here.",
   "wrongPassword": "That password isn't right.",
   "passwordWeakApi": "Choose a stronger password: mix upper and lower case letters, numbers or symbols.",
-  "passwordUpdated": "Password updated",
   "passwordChanged": "Password changed. Your other devices were signed out.",
   "devices": "Devices",
   "unknownDevice": "Unknown device",
@@ -54,6 +49,5 @@
   "deleteLose": "You’ll lose your library, reading history, comments and {coins} unused coins. Unlocked episodes can’t be restored.",
   "deleteDesc": "Your account is erased after 30 days. Log in before then to keep it.",
   "typeDelete": "Type DELETE to confirm",
-  "accountDeleted": "Account deleted",
   "deleted": "Your account will be deleted on {date}."
 }

@@ -1,7 +1,6 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as real from "@/lib/api/creator"
 import { useAccountEmail } from "@/lib/me"
 
@@ -14,7 +13,7 @@ export function useMySeries(filter: real.MySeriesFilter, enabled: boolean) {
   return useQuery({
     queryKey: creatorKeys.series(email ?? "", filter),
     queryFn: () => real.fetchMySeries(filter),
-    enabled: !DEMO_MODE && !!email && enabled,
+    enabled: !!email && enabled,
     placeholderData: (previous) => previous,
   })
 }
@@ -34,7 +33,7 @@ export function useSeriesEdit(id: string) {
   return useQuery({
     queryKey: creatorKeys.seriesEdit(email ?? "", id),
     queryFn: () => real.fetchSeriesEdit(id),
-    enabled: !DEMO_MODE && !!email,
+    enabled: !!email,
     retry: false,
   })
 }
@@ -45,7 +44,7 @@ export function useMyEpisodes(seriesId: string, enabled = true) {
   return useQuery({
     queryKey: creatorKeys.episodes(email ?? "", seriesId),
     queryFn: () => real.fetchMyEpisodes(seriesId),
-    enabled: !DEMO_MODE && !!email && enabled,
+    enabled: !!email && enabled,
     retry: false,
   })
 }
@@ -56,7 +55,7 @@ export function useEpisodeEdit(seriesId: string, n: number) {
   return useQuery({
     queryKey: creatorKeys.episodeEdit(email ?? "", seriesId, n),
     queryFn: () => real.fetchEpisodeEdit(seriesId, n),
-    enabled: !DEMO_MODE && !!email,
+    enabled: !!email,
     retry: false,
   })
 }

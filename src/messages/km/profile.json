@@ -48,8 +48,6 @@
   "noUpdatesTitle": "មិនទាន់មានព័ត៌មានថ្មីទេ",
   "noUpdatesText": "ការបង្ហោះពី {name} នឹងបង្ហាញនៅទីនេះ។",
   "today": "ថ្ងៃនេះ",
-  "daysAgo": "{count, plural, one {# ថ្ងៃមុន} other {# ថ្ងៃមុន}}",
-  "postStats": "♥ {likes} · {count, plural, one {# មតិ} other {# មតិ}}",
   "aboutLocation": "ទីតាំង",
   "aboutLanguages": "ភាសា",
   "aboutSince": "កំពុងបង្កើតតាំងពី",

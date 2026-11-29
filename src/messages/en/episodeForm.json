@@ -11,8 +11,6 @@
   "seriesMissingText": "It may be a draft or not one of yours. Choose a series from your dashboard.",
   "backToDashboard": "Back to dashboard",
   "backToSeries": "Back to the series",
-  "episodeMissingTitle": "Episode not found",
-  "episodeMissingText": "It may have been deleted, or the link is not right.",
   "panelName": "Image {n}",
   "fixBeforePublishing": "Fix {count, plural, one {# thing} other {# things}} before publishing",
   "errTitle": "Add {unit, select, novel {a chapter} other {an episode}} title.",

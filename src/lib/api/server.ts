@@ -1,4 +1,4 @@
-import { BACKEND_URL, DEMO_MODE } from "@/lib/api/config"
+import { BACKEND_URL } from "@/lib/api/config"
 import { toEpisode, toRanking, toSeries, toSeriesDetail, type SeriesDetail } from "@/lib/api/catalog"
 import type { HeroSlideView, RankingEntry } from "@/data/selectors"
 import { WEEKDAYS, type Episode, type Genre, type Series, type Weekday } from "@/data/types"
@@ -32,7 +32,6 @@ async function serverGet<T>(path: string, tags: string[], revalidate = 60): Prom
 }
 
 export async function fetchHomeServer(): Promise<HomeData> {
-  if (DEMO_MODE) return (await import("@/lib/demo-api")).fetchHome()
   const feed = await serverGet<Schemas["HomeFeed"]>("/home", ["home", "catalog"], 60)
   if (!feed) {
     return {
@@ -64,34 +63,28 @@ export async function fetchHomeServer(): Promise<HomeData> {
 }
 
 export async function fetchSeriesServer(slug: string): Promise<SeriesDetail | null> {
-  if (DEMO_MODE) return (await import("@/lib/demo-api")).fetchSeries(slug)
   const d = await serverGet<Schemas["SeriesDetail"]>(`/series/${slug}`, [`series-${slug}`, "series", "catalog"], 60)
   // The same mapping as the browser's fetchSeries: second genre, "On break" message and comments switch too (V21-02).
   return d ? toSeriesDetail(d) : null
 }
 
 export async function fetchEpisodesServer(slug: string): Promise<Episode[]> {
-  if (DEMO_MODE) return (await import("@/lib/demo-api")).fetchEpisodes(slug)
   const list = await serverGet<{ items: Schemas["EpisodeSummary"][] }>(`/series/${slug}/episodes?sort=oldest&limit=100`, [`episodes-${slug}`, "catalog"], 60)
   return (list?.items ?? []).map((e) => toEpisode(e, "/covers/placeholder.svg"))
 }
 
 export async function fetchRankingsServer(kind: "comics" | "novels"): Promise<RankingEntry[]> {
-  if (DEMO_MODE) return (await import("@/lib/demo-api")).fetchRankings(kind)
   const list = await serverGet<{ items: Schemas["RankingEntry"][] }>(`/rankings?kind=${kind}&limit=100`, ["rankings", "catalog"], 60)
   return (list?.items ?? []).map(toRanking)
 }
 
 export async function fetchGenreServer(genre: Genre): Promise<{ genre: Genre; series: Series[] }> {
-  if (DEMO_MODE) return (await import("@/lib/demo-api")).fetchGenre(genre)
   const list = await serverGet<{ items: Card[] }>(`/series?genre=${genreSlug(genre)}&sort=popular&limit=100`, [`genre-${genreSlug(genre)}`, "genres", "catalog"], 60)
   return { genre, series: (list?.items ?? []).map(toSeries) }
 }
 
-
-/** Every genre name in display order: the API's list, or the demo's fixed eight. */
+/** Every genre name in display order: the API's list, or the fixed eight from src/data when the API has none. */
 export async function fetchGenreNamesServer(): Promise<Genre[]> {
-  if (DEMO_MODE) return (await import("@/data")).genres()
   const list = await serverGet<Schemas["GenreItem"][]>("/genres", ["genres", "catalog"], 60)
   if (list?.length) return list.map((g) => g.name as Genre)
   return (await import("@/data")).genres()

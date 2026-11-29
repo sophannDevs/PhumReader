@@ -28,8 +28,7 @@ import { Input } from "@/components/ui/input"
 import { Link, usePathname, useRouter } from "@/i18n/navigation"
 import { type Locale } from "@/i18n/routing"
 import * as account from "@/lib/api/account"
-import { DEMO_MODE } from "@/lib/api/config"
-import { withDemo } from "@/lib/demo-api"
+
 import { fieldErrors } from "@/lib/api/errors"
 import { formatShortDate, ictDate, initials } from "@/lib/format"
 import { prefsFromApi, samePrefs, useAccountSettings } from "@/lib/notifications"
@@ -211,7 +210,7 @@ export function SettingsPage() {
   const [langErr, setLangErr] = useState(false)
   const [nameErr, setNameErr] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [dlBusy, setDlBusy] = useState(false)
+
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [current, setCurrent] = useState<Section>("account")
 
@@ -266,14 +265,11 @@ export function SettingsPage() {
     if (nameBad || !user) return
     setSaving(true)
     try {
-      // Demo: every write goes through the fake API (300–800 ms, ?demo=error fails it).
-      if (DEMO_MODE) await withDemo(() => undefined)
       if (nameTrim !== user.name) {
-        if (DEMO_MODE) useAppStore.getState().login({ ...user, name: nameTrim })
-        else useAppStore.getState().login(toUser(await account.patchProfile(nameTrim)))
+        useAppStore.getState().login(toUser(await account.patchProfile(nameTrim)))
       }
       // Real mode: the story languages belong to the account (V21-07), so every device shows the same stories.
-      if (!DEMO_MODE && f.langs.join() !== settings.langs.join()) {
+      if (f.langs.join() !== settings.langs.join()) {
         await savePreferences(queryClient, user.email, { storyLanguages: [...f.langs] })
       }
     } catch (e) {
@@ -307,7 +303,7 @@ export function SettingsPage() {
     if (next === locale) return
     useAppStore.getState().setLang(next)
     // The account remembers the language; the address decides the page's.
-    if (!DEMO_MODE && user) void account.patchSettings({ language: next }).catch(() => undefined)
+    if (user) void account.patchSettings({ language: next }).catch(() => undefined)
     toast(t(`langChanged.${next}`))
     router.replace(`${pathname}${window.location.search}${window.location.hash}`, { locale: next })
   }
@@ -320,24 +316,11 @@ export function SettingsPage() {
   }
 
   function logOutEverywhere() {
-    if (DEMO_MODE) {
-      useAppStore.getState().logout()
-      toast.success(t("loggedOutAll"))
-      return
-    }
     // Every device is signed out, this one too.
     account.signOutEverywhere().then(
       () => void logOut().then(() => toast.success(t("loggedOutAll"))),
       () => toast.error(t("saveFailed"))
     )
-  }
-
-  function requestDownload() {
-    setDlBusy(true)
-    setTimeout(() => {
-      setDlBusy(false)
-      toast.success(t("downloadSent"))
-    }, 1200)
   }
 
   const header = (
@@ -373,7 +356,7 @@ export function SettingsPage() {
     </Row>
   )
 
-  const alertPrefs = !DEMO_MODE && accountSettings ? prefsFromApi(accountSettings.notifications) : notifPrefs
+  const alertPrefs = accountSettings ? prefsFromApi(accountSettings.notifications) : notifPrefs
   const customAlerts = !samePrefs(alertPrefs, defaultNotifPrefs)
 
   return (
@@ -679,21 +662,15 @@ export function SettingsPage() {
             </div>
             <Sep />
             <Row label={t("download")} hint={t("downloadHint")}>
-              {DEMO_MODE ? (
-                <Button variant="outline" size="sm" disabled={dlBusy} onClick={requestDownload}>
-                  {dlBusy ? t("preparing") : t("requestDownload")}
+              {/* The account has no data export yet (bug 4), so the row stays with the button off. */}
+              <span className="flex flex-wrap items-center justify-end gap-2">
+                <Badge id={downloadSoonId} variant="warn">
+                  {te("codes.comingSoon")}
+                </Badge>
+                <Button variant="outline" size="sm" disabled aria-describedby={downloadSoonId}>
+                  {t("requestDownload")}
                 </Button>
-              ) : (
-                // Real API: the account has no data export yet (bug 4), so the row stays with the button off.
-                <span className="flex flex-wrap items-center justify-end gap-2">
-                  <Badge id={downloadSoonId} variant="warn">
-                    {te("codes.comingSoon")}
-                  </Badge>
-                  <Button variant="outline" size="sm" disabled aria-describedby={downloadSoonId}>
-                    {t("requestDownload")}
-                  </Button>
-                </span>
-              )}
+              </span>
             </Row>
           </Card>
 
@@ -722,12 +699,8 @@ export function SettingsPage() {
 
           {/* Account actions */}
           <Card id="danger" title={t("nav.danger")} danger>
-            {DEMO_MODE ? null : (
-              <>
-                <Devices />
-                <Sep />
-              </>
-            )}
+            <Devices />
+            <Sep />
             <Row label={t("logoutAll")} hint={t("logoutAllHint")}>
               <Button variant="outline" size="sm" onClick={logOutEverywhere}>
                 {t("logoutAll")}

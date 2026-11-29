@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { useTranslations } from "@/i18n/translations"
-import { DEMO_MODE } from "@/lib/api/config"
 import * as account from "@/lib/api/account"
 import { meKeys } from "@/lib/api/keys"
 import { useAccountEmail } from "@/lib/me"
@@ -108,7 +107,6 @@ export function SettingsSync() {
   const applied = useRef<string | null>(null)
 
   useEffect(() => {
-    if (DEMO_MODE) return
     if (!email) {
       applied.current = null
       return
@@ -130,7 +128,7 @@ export function SettingsSync() {
   }, [email, saved])
 
   useEffect(() => {
-    if (DEMO_MODE || !email || !saved || applied.current !== email || !theme) return
+    if (!email || !saved || applied.current !== email || !theme) return
     const change: account.SettingsChange = {}
     if (theme !== saved.theme) change.theme = theme
     if (JSON.stringify(reader) !== JSON.stringify(saved.reader)) change.reader = reader

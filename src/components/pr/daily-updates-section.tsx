@@ -32,7 +32,7 @@ const useTodayIct = () => useSyncExternalStore(noSubscribe, () => realWeekdayIct
 /**
  * Daily updates (spec §1, prototype Home `#daily`): type filter, day tabs with counts (today outlined in green),
  * at most 6 cards with "Show all N", "New today" on today's UP series. A short skeleton when the day changes.
- * `state` comes from the home query: loading, error (Try again), empty (?demo=empty) or ready.
+ * `state` comes from the home query: loading, error (Try again), empty or ready.
  */
 export function DailyUpdatesSection({
   daily,

@@ -4,7 +4,6 @@ import { PenLineIcon } from "@/components/animate-ui/icons/pen-line"
 import { useTranslations } from "@/i18n/translations"
 import { useEffect, useRef } from "react"
 import { Link, usePathname } from "@/i18n/navigation"
-import { DEMO_MODE } from "@/lib/api/config"
 import { useCreator } from "@/lib/queries"
 import { creatorHandle } from "@/lib/routes"
 import { useAppStore, useUser } from "@/lib/store"
@@ -21,11 +20,9 @@ export type CreatorTab = "dashboard" | "new" | "upload" | "earnings" | "profile"
 
 /** The signed-in account's profile handle ("Dara Vann" → "dara-vann"), or null when logged out. */
 export function useOwnHandle(): string | null {
-  const user = useUser()
+  // V21-05: the creator's own handle comes with the dashboard.
   const dashboard = useCreator()
-  // Real API (V21-05): the creator's own handle comes with the dashboard.
-  if (!DEMO_MODE) return dashboard.data?.handle ?? null
-  return user ? creatorHandle(user.name) : null
+  return dashboard.data?.handle ?? null
 }
 
 /** The creator's display name: the saved profile name, else the real API's pen name, else the account name. */
@@ -35,7 +32,7 @@ export function useStudioName(): string {
   const dashboard = useCreator()
   const handle = user ? creatorHandle(user.name) : ""
   if (profile?.name.trim() && (!profile.handle || profile.handle === handle)) return profile.name
-  if (!DEMO_MODE && dashboard.data?.name) return dashboard.data.name
+  if (dashboard.data?.name) return dashboard.data.name
   return user?.name ?? ""
 }
 
