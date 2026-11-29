@@ -1340,6 +1340,19 @@ as the plan tasks (tests, `./gradlew check`, OpenAPI + `npm run api:gen`); commi
   - Depends on: Phase 5
   - Done when: no high findings are open; CSP blocks inline scripts except Next.js nonces.
 
+- [x] **P6-05b Production bootstrap**
+  - Build: a production database starts with real data only: no demo data and no seed. Genres come from migration
+    `V19__genres.sql` (8 rows, `on conflict do nothing`). The first admin comes from `AdminBootstrap`
+    (ApplicationRunner, every profile): set `PHUMREADER_BOOTSTRAP_ADMIN_EMAIL` to an existing, verified, active
+    account, restart, then remove the variable. It only adds ADMIN, never creates accounts or sets passwords, and
+    writes an audit row (`user.grant_admin`, actor null, details `{"source":"bootstrap"}`).
+  - Depends on: P3-01, P3-02, P3-18
+  - Done when: a database with no seed has the 8 genres and one working admin; the seed is never needed in production;
+    `./gradlew check` passes.
+  - Done 2026-11-29: `AdminBootstrapTest` (15 tests) and `GenresMigrationTest` (2 tests); DemoSeeder unchanged (its
+    genre insert is `on conflict do nothing`); SchemaTest no longer inserts genre 1 itself. No Docker, no OpenAPI
+    change. Procedure in docs/BACKEND.md "Production data and first admin" and docs/STAGING.md.
+
 - [ ] **Milestone M6**: all gates green.
 
 ---

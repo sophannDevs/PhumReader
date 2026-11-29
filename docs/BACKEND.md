@@ -167,6 +167,40 @@ The website always uses the real API. The empty, error and slow states of the da
 MSW (`npm test`). The key flows run against the real API (`npm run test:e2e`, and `npm run test:e2e:flows` for the
 three devices).
 
+## Production data and first admin
+
+A production database starts with real data only (P6-05b):
+
+- **Genres** come from migration `V19__genres.sql`: the 8 genres (ids 1 to 8: Drama, Fantasy, Comedy, Action, Slice of
+  life, Romance, Superhero, Sci-fi), inserted `on conflict do nothing`. The table has no Khmer column; Khmer genre names
+  stay in the website messages (`genres.*`). Before V19 only the seeder inserted genres, so a database without the seed
+  had none and creators could not publish.
+- **The seed is demo-only** (`seed/DemoSeeder`, profile `seed`). It never runs in production. Its genre insert is
+  `on conflict do nothing`, so it still works on a database that already has the genres.
+- **The dev profile must not be used in production.** It turns on the dev conveniences (for example the fixed email
+  code `123456`).
+- **First admin: `AdminBootstrap`** (`user/service`, an ApplicationRunner on every profile, not gated by the seed
+  or dev). It reads `phumreader.bootstrap.admin-email`, set from the environment variable
+  `PHUMREADER_BOOTSTRAP_ADMIN_EMAIL` (empty = off). `AdminBootstrapService.promote`:
+  - promotes only an existing account that is email-verified, ACTIVE and has no deletion request;
+  - only adds ADMIN; it never removes or demotes a role;
+  - never creates an account and never sets a password;
+  - is idempotent;
+  - writes an audit row `user.grant_admin` with a null actor and details `{"source":"bootstrap"}`. The email is not
+    written, because `audit_log` is append-only. Logs carry the user id, not the email;
+  - logs failures and never stops start-up. A duplicate-grant race is logged at INFO when the account is now ADMIN,
+    otherwise at WARN.
+
+  Procedure: sign up on the site first, set the variable to that email, restart the API, sign in again (or wait for the
+  token refresh), then remove the variable.
+
+  Known facts: `AuthService.refresh` re-reads the roles from the database, but the access JWT (15 minutes) has no ADMIN
+  until a refresh or a sign-in. `/me` shows ADMIN at once, while admin endpoints answer 403 until the token is renewed.
+  If the variable stays set, a restart grants ADMIN again when the role was removed by hand in the database. This is a
+  known footgun: there is no role-removal feature.
+
+Tests: `AdminBootstrapTest` (15) and `GenresMigrationTest` (2), no Docker.
+
 ## Commands
 
 ```

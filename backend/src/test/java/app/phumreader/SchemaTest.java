@@ -83,8 +83,7 @@ class SchemaTest {
                 "insert into creator_profiles (user_id, pen_name, accepted_terms_at) values (?, 'Test',"
                         + " now())",
                 creator);
-        jdbc.update(
-                "insert into genres (id, slug, name, position) values (1, 'drama', 'Drama', 1)");
+        // Genre 1 (Drama) comes from V19__genres.sql.
         UUID series = UUID.randomUUID();
         jdbc.update(
                 "insert into series (id, slug, creator_id, type, title, genre_id) values (?, 'test',"

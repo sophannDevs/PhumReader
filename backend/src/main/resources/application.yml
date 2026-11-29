@@ -28,6 +28,10 @@ server:
 
 phumreader:
   frontend-url: ${FRONTEND_URL:}
+  # First admin (user/service/AdminBootstrap): the account with this email gets ADMIN at start-up. Set it only
+  # to bootstrap, then remove it. Empty = off. The account must already exist and be verified.
+  bootstrap:
+    admin-email: ${PHUMREADER_BOOTSTRAP_ADMIN_EMAIL:}
   # Where Help > Contact us tickets are emailed ([SUPPORT EMAIL]). Empty: the ticket is saved only.
   support-email: ${SUPPORT_EMAIL:}
   payments:

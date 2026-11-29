@@ -123,6 +123,14 @@ public class User implements Persistable<UUID> {
         roles.add(Role.CREATOR);
     }
 
+    /**
+     * Adds the ADMIN role (the first-admin bootstrap, {@code AdminBootstrap}). Roles are never
+     * removed here.
+     */
+    public void grantAdmin() {
+        roles.add(Role.ADMIN);
+    }
+
     /** A new profile picture, or none ({@code null}) to go back to the initials. */
     public void changeBirthYear(@Nullable Integer year) {
         this.birthYear = year;

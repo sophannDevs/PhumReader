@@ -110,6 +110,16 @@ E2E_PAYMENT=simulator npm run test:e2e:flows
   nightly run (`.github/workflows/e2e-nightly.yml`, which only runs when the repository variable `STAGING_URL` is set).
 - Do not build or start another real-mode run at the same time (shared `.next` and `test-results`).
 
+## Production and the first admin (P6-05b)
+
+- Production never uses the seed or the dev profile. Its genres come from migration V19, so a new production database
+  is ready for creators without any seed. The staging test above is the only place the seed runs.
+- To make the first admin on production: sign up on the site with the admin's email and confirm it. Then set
+  `PHUMREADER_BOOTSTRAP_ADMIN_EMAIL` to that email in the API's secret store, restart the API, sign in again, and remove
+  the variable (leave it empty) with another restart. Details and known facts: docs/BACKEND.md "Production data and
+  first admin".
+- The same variable also works on this staging setup, for an account that already exists and is verified.
+
 ## Troubleshooting
 
 - `502` or "Failed to proxy" on `/api/...`: the tunnel is not running, or Vercel was built with an old address.

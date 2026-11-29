@@ -34,7 +34,7 @@ public class AuditService {
      * @param details what the admin entered and what changed
      */
     public void record(
-            UUID actor,
+            @Nullable UUID actor,
             String action,
             String targetType,
             @Nullable String targetId,
