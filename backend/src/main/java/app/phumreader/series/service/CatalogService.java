@@ -57,6 +57,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -144,6 +145,28 @@ public class CatalogService {
             } catch (RuntimeException ex) {
                 log.warn("Could not clear the cached home feed", ex);
             }
+        }
+    }
+
+    /**
+     * Builds the home feed again before its cached copy expires, so a visitor never waits for the
+     * build (about 1.5 s with a remote database). Runs every 30 s; the copy lives for the cache TTL
+     * (60 s by default).
+     */
+    @Scheduled(initialDelay = 30_000, fixedDelay = 30_000)
+    void warmHome() {
+        if (!homeCacheTtl.isPositive()) {
+            return;
+        }
+        try {
+            Instant now = clock.instant();
+            Weekday today = Weekday.of(now.atZone(ZONE).getDayOfWeek());
+            cache.put(
+                    homeKey(today),
+                    json.writeValueAsString(buildHome(now, today)),
+                    now.plus(homeCacheTtl));
+        } catch (RuntimeException ex) {
+            log.warn("Could not warm the home feed", ex);
         }
     }
 

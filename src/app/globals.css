@@ -441,11 +441,53 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* clip (not hidden) stops sideways overflow without making body a scroll container,
+     so position: sticky headers and reader bars keep working (the viewport stays the scroller). */
   body {
     @apply bg-background text-foreground;
+    overflow-x: clip;
   }
   html {
     @apply font-sans;
+    overflow-x: clip;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  h1,
+  h2,
+  .type-hero,
+  .type-h1,
+  .type-h2,
+  .type-series-title {
+    text-wrap: balance;
+  }
+
+  /* Press feedback for buttons and links. Opacity always; the 1px nudge only when motion is allowed. */
+  button:not(:disabled, [aria-disabled="true"]):active,
+  a:not([aria-disabled="true"]):active,
+  [role="button"]:not([aria-disabled="true"]):active {
+    opacity: 0.9;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button:not(:disabled, [aria-disabled="true"]):active,
+    a:not([aria-disabled="true"]):active,
+    [role="button"]:not([aria-disabled="true"]):active {
+      transform: translateY(1px);
+    }
+  }
+
+  /* Disabled look. Buttons with the shadcn disabled classes get the same values from utilities. */
+  button:disabled,
+  button[aria-disabled="true"],
+  a[aria-disabled="true"],
+  [role="button"][aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 }
 

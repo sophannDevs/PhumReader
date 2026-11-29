@@ -8,7 +8,12 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 5
-      connection-timeout: 5000
+      # Keep every connection open: the remote Supabase pooler drops idle ones, and the first request after a
+      # quiet period then waited for a new TLS connection (the home page sat on its skeleton on first open).
+      minimum-idle: 5
+      keepalive-time: 20000
+      max-lifetime: 600000
+      connection-timeout: 15000
       data-source-properties:
         # Sends batched INSERTs as multi-row statements (fast seeding over the network).
         reWriteBatchedInserts: true

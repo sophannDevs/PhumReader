@@ -11,7 +11,7 @@ import {
 import { useCallback, useMemo, useRef } from "react"
 import { notificationKindOfApi, type NotificationGroup, type NotificationKind } from "@/data"
 import * as account from "@/lib/api/account"
-import type { Schemas } from "@/lib/api/client"
+import { ApiError, type Schemas } from "@/lib/api/client"
 import { meKeys, notificationKeys } from "@/lib/api/keys"
 import * as api from "@/lib/api/notifications"
 import { ictDate } from "@/lib/format"
@@ -42,6 +42,12 @@ export function useUnreadCountQuery() {
     enabled: !!email,
     refetchOnWindowFocus: "always",
     refetchInterval: INBOX_REFRESH_MS,
+    retry: (failureCount, error) => {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404)) {
+        return false
+      }
+      return failureCount < 2
+    },
   })
 }
 

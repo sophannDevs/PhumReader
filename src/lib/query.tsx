@@ -23,7 +23,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
       new QueryClient({
         queryCache: new QueryCache({
           onError: (error) => {
-            if (error instanceof ApiError && (error.status === 401 || error.status === 402 || error.status === 404)) {
+            // 403 is an expected answer for a read (the admin and creator pages show their own "no access" state).
+            if (
+              error instanceof ApiError &&
+              (error.status === 401 || error.status === 402 || error.status === 403 || error.status === 404)
+            ) {
               return
             }
             reportError(error)

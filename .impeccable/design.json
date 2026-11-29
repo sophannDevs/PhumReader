@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T00:00:00Z",
+  "title": "Design System: PhumiReader",
+  "extensions": {
+    "colorMeta": {
+      "rice-paddy-green": { "role": "primary", "displayName": "Rice Paddy Green", "canonical": "#00dc64", "tonalRamp": ["#04210f", "#065c2c", "#047a3a", "#00a650", "#00c85a", "#00dc64", "#bbf0d0", "#e8fbf0"] },
+      "paddy-shade": { "role": "primary", "displayName": "Paddy Shade", "canonical": "#04210f", "tonalRamp": ["#020f07", "#04210f", "#063a1b", "#0a5428", "#2f7a4c", "#6fa483", "#b3d2bf", "#e6f1ea"] },
+      "village-ink": { "role": "primary", "displayName": "Village Ink", "canonical": "#047a3a", "tonalRamp": ["#052e16", "#14532d", "#047a3a", "#16a34a", "#22c55e", "#4ade80", "#bbf7d0", "#f0fdf4"] },
+      "sprout-wash": { "role": "primary", "displayName": "Sprout Wash", "canonical": "#e8fbf0" },
+      "selected-mist": { "role": "primary", "displayName": "Selected Mist", "canonical": "#f6fef9" },
+      "coin-gold": { "role": "secondary", "displayName": "Coin Gold", "canonical": "#fbbf24", "tonalRamp": ["#78350f", "#92400e", "#b45309", "#d97706", "#f59e0b", "#fbbf24", "#fde68a", "#fffbeb"] },
+      "fast-pass-amber": { "role": "tertiary", "displayName": "Fast Pass Amber", "canonical": "#b45309", "tonalRamp": ["#451a03", "#78350f", "#92400e", "#b45309", "#d97706", "#f59e0b", "#fde68a", "#fffbeb"] },
+      "up-red": { "role": "tertiary", "displayName": "UP Red", "canonical": "#b91c1c", "tonalRamp": ["#450a0a", "#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#f87171", "#fecaca", "#fef2f2"] },
+      "alarm-red": { "role": "tertiary", "displayName": "Alarm Red", "canonical": "#dc2626", "tonalRamp": ["#450a0a", "#7f1d1d", "#b91c1c", "#dc2626", "#ef4444", "#fca5a5", "#fecaca", "#fef2f2"] },
+      "night-ink": { "role": "neutral", "displayName": "Night Ink", "canonical": "#09090b", "tonalRamp": ["#09090b", "#18181b", "#27272a", "#3f3f46", "#71717a", "#a1a1aa", "#e4e4e7", "#fafafa"] },
+      "soft-ink": { "role": "neutral", "displayName": "Soft Ink", "canonical": "#3f3f46" },
+      "quiet-zinc": { "role": "neutral", "displayName": "Quiet Zinc", "canonical": "#6b6b74" },
+      "mist-zinc": { "role": "neutral", "displayName": "Mist Zinc", "canonical": "#f4f4f5" },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e4e4e7" },
+      "page-white": { "role": "neutral", "displayName": "Page White", "canonical": "#ffffff" },
+      "reading-room-black": { "role": "neutral", "displayName": "Reading Room Black", "canonical": "#09090b", "tonalRamp": ["#000000", "#09090b", "#18181b", "#27272a", "#3f3f46", "#71717a", "#a1a1aa", "#fafafa"] },
+      "reading-room-panel": { "role": "neutral", "displayName": "Reading Room Panel", "canonical": "#18181b" },
+      "reading-room-border": { "role": "neutral", "displayName": "Reading Room Border", "canonical": "#27272a" },
+      "reading-room-text": { "role": "neutral", "displayName": "Reading Room Text", "canonical": "#fafafa" },
+      "reading-room-quiet": { "role": "neutral", "displayName": "Reading Room Quiet", "canonical": "#a1a1aa" },
+      "sepia-page": { "role": "neutral", "displayName": "Sepia Page", "canonical": "#f6efe2" },
+      "sepia-ink": { "role": "neutral", "displayName": "Sepia Ink", "canonical": "#3b2f22" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero banner titles; 30/34 px on phones." },
+      "series-title": { "displayName": "Series Title", "purpose": "Title on a series page; 26/30 px on phones." },
+      "headline": { "displayName": "Headline", "purpose": "Page H1; 26/32 px on phones." },
+      "title": { "displayName": "Title", "purpose": "Section headings; 20/26 px on phones." },
+      "title-sm": { "displayName": "Title Small", "purpose": "H3 and dialog titles." },
+      "card-title": { "displayName": "Card Title", "purpose": "Series and novel card titles." },
+      "lead": { "displayName": "Lead", "purpose": "Muted intro line under a heading." },
+      "body": { "displayName": "Body", "purpose": "Default UI text." },
+      "label": { "displayName": "Label", "purpose": "Meta lines, small buttons, helper text." },
+      "caption": { "displayName": "Caption", "purpose": "Badges, timestamps, fine print." },
+      "eyebrow": { "displayName": "Eyebrow", "purpose": "Uppercase Village Ink section labels in English; never uppercase in Khmer." },
+      "novel": { "displayName": "Novel", "purpose": "Novel reader text; size 14-24 px, line height 1.85 (1.6 with wide spacing off), max 720 px column." }
+    },
+    "shadows": [
+      { "name": "whisper", "value": "0 1px 2px rgba(9, 9, 11, 0.05)", "purpose": "Cards, inputs and outline buttons at rest. Dark: 0 1px 2px rgba(0,0,0,0.4)." },
+      { "name": "float", "value": "0 4px 12px rgba(9, 9, 11, 0.08)", "purpose": "Menus, popovers, toasts. Dark: 0 4px 12px rgba(0,0,0,0.5)." },
+      { "name": "lift", "value": "0 16px 48px rgba(9, 9, 11, 0.16)", "purpose": "Dialogs and the command search. Dark: 0 16px 48px rgba(0,0,0,0.6)." }
+    ],
+    "motion": [
+      { "name": "color", "value": "150ms ease", "purpose": "Colour and background transitions on controls." },
+      { "name": "switch", "value": "200ms ease", "purpose": "Switch thumbs and toggles." },
+      { "name": "cover-zoom", "value": "transform 300ms ease, scale(1.04)", "purpose": "Series cover zoom on hover or focus; off for reduced motion." },
+      { "name": "card-tilt", "value": "max 5deg", "purpose": "Series card tilt on hover (animate-ui Tilt); off for reduced motion." }
+    ],
+    "breakpoints": [
+      { "name": "phone-max", "value": "420px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "container", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Brand Button",
+      "kind": "button",
+      "refersTo": "button-brand",
+      "description": "The one main action on a screen: green with dark green text.",
+      "html": "<button class=\"ds-btn-brand\">Continue reading</button>",
+      "css": ".ds-btn-brand { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: var(--primary, #00dc64); color: var(--primary-foreground, #04210f); font: 600 14px/20px Inter, 'Kantumruy Pro', system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-brand:hover { background: var(--primary-hover, #00c85a); } .ds-btn-brand:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--ring, #00a650); }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Dark secondary-weight action.",
+      "html": "<button class=\"ds-btn-default\">Subscribe</button>",
+      "css": ".ds-btn-default { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; background: var(--foreground, #09090b); color: var(--background, #fff); font: 500 14px/20px Inter, 'Kantumruy Pro', system-ui, sans-serif; cursor: pointer; transition: opacity 150ms ease; } .ds-btn-default:hover { opacity: 0.9; } .ds-btn-default:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--ring, #00a650); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Quiet action with a hairline border and whisper shadow.",
+      "html": "<button class=\"ds-btn-outline\">Share</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 16px; border: 1px solid var(--border, #e4e4e7); border-radius: 8px; background: var(--background, #fff); color: var(--foreground, #09090b); box-shadow: 0 1px 2px rgba(9,9,11,0.05); font: 500 14px/20px Inter, 'Kantumruy Pro', system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-outline:hover { background: var(--accent, #f4f4f5); } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--ring, #00a650); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "36 px field with hairline stroke; green border and ring on focus.",
+      "html": "<input class=\"ds-input\" type=\"email\" placeholder=\"you@phumireader.app\" />",
+      "css": ".ds-input { height: 36px; width: 260px; padding: 4px 12px; border: 1px solid var(--input, #e4e4e7); border-radius: 8px; background: var(--background, #fff); color: var(--foreground, #09090b); box-shadow: 0 1px 2px rgba(9,9,11,0.05); font: 400 14px/20px Inter, 'Kantumruy Pro', system-ui, sans-serif; transition: border-color 150ms ease; } .ds-input::placeholder { color: var(--muted-foreground, #6b6b74); } .ds-input:focus-visible { outline: none; border-color: var(--ring, #00a650); box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--ring, #00a650); }"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-brand",
+      "description": "One meaning per colour: NEW, Unlocked, Fast Pass, UP.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-badge-new\">NEW</span><span class=\"ds-badge ds-badge-brand\">Unlocked</span><span class=\"ds-badge ds-badge-warn\">Fast Pass · 5</span><span class=\"ds-badge ds-badge-up\">UP</span></div>",
+      "css": ".ds-badges { display: flex; gap: 6px; } .ds-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font: 600 12px/16px Inter, 'Kantumruy Pro', system-ui, sans-serif; white-space: nowrap; } .ds-badge-new { background: var(--primary, #00dc64); color: var(--primary-foreground, #04210f); } .ds-badge-brand { background: var(--brand-soft, #e8fbf0); color: var(--brand-ink, #047a3a); } .ds-badge-warn { background: var(--warning-soft, #fffbeb); color: var(--warning, #b45309); } .ds-badge-up { background: var(--up, #fee2e2); color: var(--up-foreground, #b91c1c); }"
+    },
+    {
+      "name": "Series Card",
+      "kind": "card",
+      "refersTo": "series-cover",
+      "description": "3:4 cover with top-left badges, 14 px title and muted meta; cover zooms on hover.",
+      "html": "<a class=\"ds-series\" href=\"#\"><div class=\"ds-series-cover\"><div class=\"ds-series-art\"></div><span class=\"ds-series-badge\">UP</span></div><div class=\"ds-series-title\">The Lotus Gate</div><div class=\"ds-series-meta\">Sokha · Fantasy</div></a>",
+      "css": ".ds-series { display: flex; flex-direction: column; gap: 10px; width: 180px; color: var(--foreground, #09090b); text-decoration: none; border-radius: 10px; outline: none; } .ds-series-cover { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 10px; background: var(--muted, #f4f4f5); } .ds-series-art { width: 100%; height: 100%; background: linear-gradient(160deg, #27272a, #09090b 60%, #047a3a); transition: transform 300ms ease; } .ds-series:hover .ds-series-art, .ds-series:focus-visible .ds-series-art { transform: scale(1.04); } .ds-series-badge { position: absolute; top: 8px; left: 8px; height: 22px; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 6px; background: var(--up, #fee2e2); color: var(--up-foreground, #b91c1c); font: 600 12px/16px Inter, system-ui, sans-serif; } .ds-series-title { font: 600 14px/20px Inter, 'Kantumruy Pro', system-ui, sans-serif; } .ds-series-meta { margin-top: -6px; font: 500 13px/18px Inter, 'Kantumruy Pro', system-ui, sans-serif; color: var(--muted-foreground, #6b6b74); } .ds-series:focus-visible { box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--ring, #00a650); } @media (prefers-reduced-motion: reduce) { .ds-series-art { transition: none; transform: none !important; } }"
+    },
+    {
+      "name": "Coin Chip",
+      "kind": "chip",
+      "refersTo": "coin-gold",
+      "description": "Header coin balance: gold coin icon with tabular numbers.",
+      "html": "<button class=\"ds-coin-chip\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\" fill=\"#fbbf24\" stroke=\"#78350f\" stroke-width=\"1.5\"/><circle cx=\"12\" cy=\"12\" r=\"5.5\" fill=\"none\" stroke=\"#78350f\" stroke-width=\"1.5\"/></svg><span>120</span></button>",
+      "css": ".ds-coin-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border, #e4e4e7); border-radius: 9999px; background: var(--background, #fff); color: var(--foreground, #09090b); font: 600 13px/18px Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 150ms ease; } .ds-coin-chip:hover { background: var(--accent, #f4f4f5); } .ds-coin-chip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background, #fff), 0 0 0 4px var(--ring, #00a650); }"
+    },
+    {
+      "name": "Site Header",
+      "kind": "nav",
+      "refersTo": "button-default",
+      "description": "Sticky translucent header: wordmark, ghost nav links, language pill.",
+      "html": "<header class=\"ds-header\"><span class=\"ds-logo\"><span class=\"ds-mark\"></span>Phumi<b>Reader</b></span><nav class=\"ds-nav\"><a class=\"ds-nav-link is-active\" href=\"#\">Home</a><a class=\"ds-nav-link\" href=\"#\">Rankings</a><a class=\"ds-nav-link\" href=\"#\">Genres</a></nav><button class=\"ds-lang\" lang=\"km\">ខ្មែរ</button></header>",
+      "css": ".ds-header { display: flex; align-items: center; gap: 20px; height: 64px; padding: 0 32px; border-bottom: 1px solid var(--border, #e4e4e7); background: rgba(255,255,255,0.92); backdrop-filter: blur(10px) saturate(1.6); font-family: Inter, 'Kantumruy Pro', system-ui, sans-serif; } .ds-logo { display: inline-flex; align-items: center; gap: 8px; font: 700 18px/1 Inter, system-ui, sans-serif; letter-spacing: -0.02em; color: var(--foreground, #09090b); } .ds-logo b { color: var(--brand-ink, #047a3a); font-weight: 700; } .ds-mark { width: 24px; height: 24px; border-radius: 6px; background: var(--primary, #00dc64); } .ds-nav { display: flex; gap: 2px; } .ds-nav-link { padding: 8px 12px; border-radius: 8px; color: var(--muted-foreground, #6b6b74); font: 500 14px/20px Inter, system-ui, sans-serif; text-decoration: none; transition: background-color 150ms ease, color 150ms ease; } .ds-nav-link:hover { background: var(--accent, #f4f4f5); color: var(--foreground, #09090b); } .ds-nav-link.is-active { color: var(--foreground, #09090b); font-weight: 600; } .ds-nav-link:focus-visible, .ds-lang:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ring, #00a650); } .ds-lang { margin-left: auto; height: 32px; padding: 0 12px; border: 1px solid var(--border, #e4e4e7); border-radius: 9999px; background: var(--background, #fff); font: 500 13px/1.6 'Kantumruy Pro', system-ui, sans-serif; cursor: pointer; } .ds-lang:hover { background: var(--accent, #f4f4f5); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Village Reading Room",
+    "overview": "ភូមិ means village, and the system is built like a village reading room: a calm, familiar, shared place where the room itself steps back and the stories do the talking. Covers and comic panels bring the colour; the chrome around them is crisp zinc greys on white, with one green that marks where to go next. The room is friendly and local rather than corporate: Khmer sits beside English as an equal, and small playful moments (a card that tilts under your finger, an icon that animates on hover) make it feel lived-in without getting in the way.\n\nDensity is moderate and precise. Tight Inter headings, 14 px body and a 4 px spacing rhythm keep browsing pages crisp; the reading surfaces go the other way, giving the story the full width and the dark. The comic reader and heroes sit on fixed dark surfaces in both themes, because the reading room is where people spend long nights.\n\nThe one confirmed anti-reference: PhumiReader must never look like a copy of Webtoon or Tapas. Its identity comes from its own green, its own Khmer-first type and its village warmth, not from the global apps' layouts.",
+    "keyCharacteristics": [
+      "Zinc neutrals on white (or near-black in dark mode); Rice Paddy Green is the single accent.",
+      "Dark text on green, always. White text never sits on the brand green.",
+      "Khmer and English share one font stack; Khmer gets more line height and no tracking or uppercase.",
+      "Flat surfaces with 1 px hairlines; shadows only for things that float.",
+      "Gentle, confident corners: 8 px controls, 12 px cards, 14 px dialogs, 20 px heroes.",
+      "Fixed dark \"reading room\" surfaces for the comic reader and heroes in both themes.",
+      "Small, purposeful motion that always respects reduced motion."
+    ],
+    "rules": [
+      { "name": "The Dark-On-Green Rule", "body": "Text and icons on Rice Paddy Green are always Paddy Shade (#04210f). White on the brand green is never allowed.", "section": "colors" },
+      { "name": "The One Green Light Rule", "body": "Each screen has one main action in filled green. Everything else uses dark, outline, secondary or ghost buttons, so the green always points to the next step.", "section": "colors" },
+      { "name": "The One Meaning Per Colour Rule", "body": "Status colours never mix: green = done/owned/new, amber = Fast Pass or waiting, red = UP or a problem, grey = draft/read, dark = scheduled. Gold is only for coins.", "section": "colors" },
+      { "name": "The Village Ink Rule", "body": "Green text on a light background uses Village Ink (#047a3a), never the bright brand green.", "section": "colors" },
+      { "name": "The Khmer Breathing Rule", "body": "In Khmer, headings use line height 1.45 and body text 1.6, letter-spacing is 0 and eyebrows are never uppercase. Khmer strings run longer, so buttons never get fixed widths.", "section": "typography" },
+      { "name": "The Steady Numbers Rule", "body": "Numbers that change (coins, counts, timers, prices) use `tabular-nums`.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Borders do the separating; a shadow larger than Whisper means \"this floats above the page\". Never stack shadows on cards inside cards.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do put Paddy Shade (#04210f) text on every Rice Paddy Green surface.",
+      "Do keep one filled green action per screen; use dark, outline or ghost buttons for the rest.",
+      "Do use Village Ink (#047a3a, #4ade80 on dark) for green text and links.",
+      "Do give Khmer text `lang=\"km\"`, Kantumruy Pro, line height 1.45 (headings) / 1.6 (body) and no tracking.",
+      "Do separate surfaces with 1 px Hairline borders and keep shadows for floating layers.",
+      "Do keep the comic reader and heroes on the fixed dark surfaces in both themes.",
+      "Do use `tabular-nums` for coins, counts, prices and timers.",
+      "Do keep motion small (150 ms colour, 200 ms switches, 300 ms cover zoom) and turn it off for reduced motion.",
+      "Do keep every placeholder such as [PRICE USD] and [KHQR PLACEHOLDER] visible until real values exist."
+    ],
+    "donts": [
+      "Don't put white text on the brand green.",
+      "Don't copy Webtoon's or Tapas's layouts, colours or signature screens; PhumiReader's look comes from its own green, its Khmer-first type and its village warmth.",
+      "Don't use the bright green (#00dc64) as text on white; it fails contrast.",
+      "Don't mix status colours: gold is only for coins, amber only for Fast Pass and waiting, red only for UP and problems.",
+      "Don't uppercase or letter-space Khmer text, or give buttons fixed widths that clip longer Khmer labels.",
+      "Don't add new hex values outside the tokens in `src/app/globals.css`.",
+      "Don't use shadows larger than Whisper on cards, or nest cards inside cards."
+    ]
+  }
+}

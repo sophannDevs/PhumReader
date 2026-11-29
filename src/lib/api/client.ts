@@ -161,6 +161,13 @@ async function sendOrThrow(method: string, path: string, options: RequestOptions
     return await send(method, path, options, freshCsrf)
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error
+    if (method === "GET") {
+      try {
+        return await send(method, path, options, freshCsrf)
+      } catch (retryError) {
+        if (retryError instanceof DOMException && retryError.name === "AbortError") throw retryError
+      }
+    }
     throw new ApiError(0, { code: "network_error", message: "The server could not be reached." })
   }
 }
@@ -190,6 +197,14 @@ export async function request<T>(method: string, path: string, options: RequestO
   if (res.status === 401 && !NO_REFRESH.has(path)) {
     if (await refreshSession()) res = await sendOrThrow(method, path, options)
     if (res.status === 401) sessionLostListeners.forEach((listener) => listener())
+  }
+
+  if (res.status >= 500 && method === "GET") {
+    // The upstream proxy/rewrite lost its idle keep-alive socket (ECONNRESET) or timed out; retry once with a fresh connection.
+    const error = await toError(res.clone())
+    if (error.code === "server_error" || res.status === 502 || res.status === 503 || res.status === 504) {
+      res = await sendOrThrow(method, path, options)
+    }
   }
 
   if (!res.ok) throw await toError(res)
